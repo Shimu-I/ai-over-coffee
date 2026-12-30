@@ -4,8 +4,17 @@
 
 A quiet, local system that collects AI and ML news from public RSS feeds into
 SQLite, picks what matters, and emails you a short editorial PDF each morning.
+Built one tested step at a time.
 
-Built incrementally. Run `cat PATCH_LOG` to see which patches are applied.
+## Where to look
+
+| You want | Read |
+|---|---|
+| The folder layout and rules | [docs/STRUCTURE.md](docs/STRUCTURE.md) |
+| Why things are the way they are | [docs/decisions/](docs/decisions/) |
+| What each patch changed | [docs/patches/](docs/patches/) |
+| What is coming next | [docs/roadmap.md](docs/roadmap.md) |
+| Which patches *you* applied, and when | `.patch-history/README.md` (local, git-ignored) |
 
 ## Quick start
 
@@ -13,31 +22,19 @@ Built incrementally. Run `cat PATCH_LOG` to see which patches are applied.
 scripts/aoc init-db          # create data/aoc.db and load sources
 scripts/aoc status           # short summary
 scripts/probe_sources.py     # check which feeds really work from this machine
-python3 -m unittest discover -s tests   # run with PYTHONPATH=src
 ```
-
-## Layout
-
-| Path | Purpose |
-|---|---|
-| `config/` | `config.yaml`, `sources.yaml` (yours to edit; patches never overwrite) |
-| `src/aoc/` | the application, one subpackage per pipeline stage |
-| `scripts/` | CLI wrapper and the source probe |
-| `tests/` | unit tests (stdlib `unittest`) |
-| `data/`, `logs/`, `output/` | runtime state, git-ignored |
-| `.env` | secrets, git-ignored; see `.env.example` |
 
 ## Updating
 
-Each update arrives as `aoc-patch-NNN.zip`. Unzip it and run:
+Each update is `aoc-patch-NNN.zip`. Unzip it and run:
 
 ```bash
 bash aoc-patch-NNN/apply.sh ~/ai-over-coffee
 ```
 
-The script checks patches are applied in order, backs up anything it replaces
-(`.patch-backups/NNN/`), never touches `.env`, `data/` or your edited config,
-runs the tests, and rolls back automatically if they fail.
+It checks patches go in order, backs up what it replaces, never touches `.env`,
+`data/` or your edited config, runs the tests, rolls back if they fail, and on
+success deletes the zip and prints the git commands and commit message.
 
 ## Honest limits
 
