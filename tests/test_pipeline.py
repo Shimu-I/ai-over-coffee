@@ -127,6 +127,20 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual((res.pages, res.story_count), (5, 0))
         self.assertIn("quiet news day", self.text(res.path))
 
+    def test_an_emailed_edition_whose_pdf_is_gone_can_be_built_again(self):
+        # what a forced cloud run does: the database remembers the send, the new machine has no PDF
+        self.seed()
+        res = self.build()
+        with self.conn:
+            self.conn.execute("UPDATE editions SET status='sent', sent_at='x' WHERE edition_date=?", (res.key,))
+            self.conn.execute("INSERT INTO delivery_log(edition_date, attempted_at, ok) VALUES (?, 'x', 1)", (res.key,))
+        res.path.unlink()
+        again = self.build()
+        self.assertFalse(again.reused)
+        row = self.conn.execute("SELECT status, sent_at FROM editions WHERE edition_date=?", (res.key,)).fetchone()
+        self.assertEqual((row["status"], row["sent_at"]), ("built", None))
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM delivery_log").fetchone()[0], 1)
+
     def test_cannot_rebuild_an_edition_that_was_already_emailed(self):
         self.seed()
         res = self.build()

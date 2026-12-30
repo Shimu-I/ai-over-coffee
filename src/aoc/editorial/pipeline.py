@@ -161,10 +161,13 @@ def build_edition(
         with conn:
             if kind == "real":
                 _release_articles(conn, key)
-                conn.execute("DELETE FROM editions WHERE edition_date = ?", (key,))
             conn.execute(
                 """INSERT INTO editions(edition_date, pdf_path, status, page_count, built_at, attempts, kind, story_count, digest)
-                   VALUES (?,?,?,?,?,0,?,?,?)""",
+                   VALUES (?,?,?,?,?,0,?,?,?)
+                   -- a rebuild updates the row in place: the delivery log refers to it
+                   ON CONFLICT(edition_date) DO UPDATE SET pdf_path=excluded.pdf_path, status=excluded.status,
+                       page_count=excluded.page_count, built_at=excluded.built_at, attempts=0, kind=excluded.kind,
+                       story_count=excluded.story_count, digest=excluded.digest, sent_at=NULL, last_error=NULL""",
                 (key, str(out_path), "built", pages, utc_now_iso(), kind, story_count, json.dumps(digest(edition))),
             )
             if kind == "real" and edition.used_article_ids:
