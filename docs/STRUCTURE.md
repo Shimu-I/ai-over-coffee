@@ -7,7 +7,7 @@ ai-over-coffee/
     sources.yaml       the list of news sources
     learning.yaml      concepts, study links, habits and brainstorming questions
   docs/              this documentation: numbered decisions and patch notes,
-                     REPRODUCTION.md, plus living features.md, ideas.md and roadmap.md
+                     GUIDE.md, REPRODUCTION.md, plus living features.md, ideas.md and roadmap.md
     decisions/
     patches/
   src/aoc/           the application, one subpackage per pipeline stage

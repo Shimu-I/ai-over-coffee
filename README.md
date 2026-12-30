@@ -93,6 +93,10 @@ More in the [roadmap](docs/roadmap.md) and [ideas](docs/ideas.md).
 - **[Shimu-I](https://github.com/Shimu-I)**: idea, direction, product decisions and testing
 - **Claude** (Anthropic): code, design and documentation, working with Shimu-I in Claude Code
 
+## Guide
+
+Why it is needed, how to use it each day and how it works: **[docs/GUIDE.md](docs/GUIDE.md)**.
+
 ## Reproduction
 
 To run your own copy, follow **[docs/REPRODUCTION.md](docs/REPRODUCTION.md)**. The rest of the documentation starts at

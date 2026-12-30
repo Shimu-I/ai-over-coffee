@@ -4,6 +4,7 @@ Everything here is numbered so the story reads in order.
 
 | Folder / file | What it holds |
 |---|---|
+| [GUIDE.md](GUIDE.md) | **Start here**: why this exists, how to use it each day, and how it works |
 | [STRUCTURE.md](STRUCTURE.md) | The folder layout and the rules for where things go |
 | [REPRODUCTION.md](REPRODUCTION.md) | How to run your own copy, step by step |
 | [decisions/](decisions/) | One short file per decision we took, numbered `NNNN-slug.md` |
