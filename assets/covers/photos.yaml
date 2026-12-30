@@ -1,0 +1,39 @@
+# Front-page photos, used one a day in random order (see docs/decisions/0022).
+# To add one: put it in this folder with the next number, such as 35.jpg. A line here is optional.
+#   x: where the cup is, from 0 (left edge) to 1 (right edge)   flip: mirror it, so the left stays calm for text
+#   scene: photos of the same scene never follow each other
+
+"01": {x: 0.73, flip: false, scene: pale wall}
+"02": {x: 0.58, flip: false, scene: pale wall}
+"03": {x: 0.69, flip: false, scene: glass cup}
+"04": {x: 0.83, flip: false, scene: latte on dark wood}
+"05": {x: 0.85, flip: true, scene: sack of beans}
+"06": {x: 0.85, flip: true, scene: sack of beans}
+"07": {x: 0.85, flip: false, scene: sack of beans}
+"08": {x: 0.70, flip: true, scene: mug, sack and grinder}
+"09": {x: 0.72, flip: true, scene: mug, sack and grinder}
+"10": {x: 0.68, flip: true, scene: mug, sack and grinder}
+"11": {x: 0.83, flip: true, scene: sack of beans}
+"12": {x: 0.80, flip: false, scene: latte on dark wood}
+"13": {x: 0.84, flip: false, scene: latte on dark wood}
+"14": {x: 0.82, flip: false, scene: latte on dark wood}
+"15": {x: 0.64, flip: true, scene: cup and flowers}
+"16": {x: 0.57, flip: false, scene: cup and flowers}
+"17": {x: 0.58, flip: false, scene: cup and flowers}
+"18": {x: 0.69, flip: false, scene: latte by the window}
+"19": {x: 0.68, flip: false, scene: latte by the window}
+"20": {x: 0.52, flip: false, scene: cup and flowers}
+"21": {x: 0.72, flip: false, scene: latte by the window}
+"22": {x: 0.67, flip: false, scene: latte by the window}
+"23": {x: 0.69, flip: false, scene: pale wall}
+"24": {x: 0.73, flip: false, scene: pale wall}
+"25": {x: 0.80, flip: false, scene: pale wall}
+"26": {x: 0.74, flip: false, scene: pale wall}
+"27": {x: 0.64, flip: false, scene: pale wall}
+"28": {x: 0.71, flip: false, scene: pale wall}
+"29": {x: 0.86, flip: false, scene: latte on dark wood}
+"30": {x: 0.80, flip: false, scene: latte on dark wood}
+"31": {x: 0.68, flip: true, scene: mug, sack and grinder}
+"32": {x: 0.68, flip: true, scene: mug, sack and grinder}
+"33": {x: 0.78, flip: false, scene: latte on dark wood}
+"34": {x: 0.80, flip: false, scene: glass cup}

@@ -88,7 +88,7 @@ class SendTests(unittest.TestCase):
 
     def test_message_has_pdf_attachment_and_headers(self):
         self.assertEqual(self.m["To"], "a@example.com, b@example.com")
-        self.assertEqual(self.m["From"], "me@example.com")
+        self.assertEqual(self.m["From"], "AI Over Coffee <me@example.com>")
         att = [p for p in self.m.iter_attachments()]
         self.assertEqual(len(att), 1)
         self.assertEqual(att[0].get_content_type(), "application/pdf")
@@ -209,6 +209,7 @@ class DeliverTests(unittest.TestCase):
 
     def test_subjects(self):
         self.assertEqual(deliver._subject(CFG, "2026-11-25", "real"), "AI Over Coffee - 2026-11-25")
+        self.assertEqual(deliver._subject(CFG, "2026-11-25", "real", "News. Why?"), "News. Why?")
         self.assertIn("SAMPLE", deliver._subject(CFG, "sample-x", "sample"))
         self.assertIn("preview", deliver._subject(CFG, "preview-x", "preview"))
 

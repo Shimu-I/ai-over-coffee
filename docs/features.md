@@ -5,7 +5,7 @@ changes something you can see. Ideas for later are in [ideas.md](ideas.md).
 
 ## The paper
 Exactly five A4 pages, every day:
-1. **Front page**: the lead and up to four more stories, each with a link to the original.
+1. **Front page**: a different coffee photo each day, the lead and up to four more stories, each with a link to the original.
 2. **More stories**, and a chart of where the day's articles came from.
 3. **Understanding AI**: one idea explained simply, and five things to study with links.
 4. **Research radar**: up to five papers in the authors' own words.
@@ -27,6 +27,7 @@ A quiet news day says so instead of padding. Tap any story, paper or study item 
 - Nothing is rewritten; every story links to its source.
 
 ## Delivery
+- The subject line is the day's lead story and a question about it.
 - Emailed as a designed message with the PDF attached, through Gmail (App Password), retried on temporary failures, never sent
   twice. Secrets live in a private file, never in the project.
 

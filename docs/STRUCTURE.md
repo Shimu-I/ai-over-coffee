@@ -24,7 +24,7 @@ ai-over-coffee/
   notebook/          its database (Supabase): tables and access rules
   scripts/           small command-line tools (aoc, probe_sources.py)
   tests/             unit tests (stdlib unittest)
-  assets/            reserved for fonts and images we ship
+  assets/covers/     the front-page photos, numbered, and photos.yaml that describes them
   data/              runtime state (SQLite database)        - git-ignored
   logs/              log files                              - git-ignored
   output/            generated PDFs                         - git-ignored

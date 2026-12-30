@@ -50,6 +50,7 @@ class Learning:
     concepts: list[Concept]
     habits: list[str]
     brainstorm: dict[str, list[str]]
+    subjects: dict[str, list[str]]        # the questions that end the email's subject line
 
 
 def load_learning(root: Path | None = None) -> Learning:
@@ -66,7 +67,8 @@ def load_learning(root: Path | None = None) -> Learning:
             foundation=bool(c.get("foundation", False)),
         ))
     learning = Learning(concepts, list(data.get("habits", [])),
-                        {k: list(v or []) for k, v in (data.get("brainstorm") or {}).items()})
+                        {k: list(v or []) for k, v in (data.get("brainstorm") or {}).items()},
+                        {k: list(v or []) for k, v in (data.get("subjects") or {}).items()})
     validate(learning)
     return learning
 
@@ -88,9 +90,38 @@ def validate(learning: Learning) -> None:
     for theme in BRAINSTORM_THEMES:
         if not learning.brainstorm.get(theme):
             raise ValueError(f"learning.yaml: brainstorm needs at least one question under '{theme}'")
-    for q in (q for qs in learning.brainstorm.values() for q in qs):
+    for q in (q for group in (learning.brainstorm, learning.subjects) for qs in group.values() for q in qs):
         if not isinstance(q, str) or not q.strip().endswith("?"):
-            raise ValueError(f"learning.yaml: brainstorm entries must be questions ending in '?': {q!r}")
+            raise ValueError(f"learning.yaml: brainstorm and subjects entries must be questions ending in '?': {q!r}")
+
+
+SUBJECT_CHARS = 88
+_SECURITY = re.compile(r"\b(?:hack\w*|breach\w*|stolen|theft|leak\w*|cyber\w*|spyware|scam\w*)\b", re.I)
+_BREAKS = [re.compile(r" [—–-] |[:;] |, (?=says\b|say\b|warns?\b|report\b)", re.I), re.compile(r", | but | while | after | because ")]
+_OPENING = re.compile(r"(?:after|from|as|while|with|when|if|in|for|despite|amid|before)\b", re.I)    # "After X, Y": X alone says nothing
+
+
+def short_headline(title: str, limit: int = SUBJECT_CHARS) -> str:
+    """The headline, or its first complete part when it is too long for a subject line."""
+    title = " ".join(title.split()).rstrip(" .")
+    if len(title) <= limit:
+        return title
+    for pattern in _BREAKS if not _OPENING.match(title) else []:
+        for at in reversed([m.start() for m in pattern.finditer(title) if 24 <= m.start() <= limit]):
+            head = title[:at]
+            if head.count('"') % 2 == 0 and head.count("(") == head.count(")"):
+                return head
+    return shorten(title, limit)
+
+
+def subject_line(title: str, theme: str, subjects: dict[str, list[str]], day: date) -> str:
+    """The lead story, then a short question about it. Rules only, so it never claims more than the headline does."""
+    head = short_headline(title)
+    asks = subjects.get("security" if _SECURITY.search(title) else theme) or subjects.get("industry") or []
+    if head.endswith("?") or not asks:
+        return head
+    ask = asks[day.toordinal() % len(asks)]
+    return f"{head}{'' if head.endswith(('…', '!')) else '.'} {ask}"
 
 
 def _count(text: str, keyword: str) -> int:

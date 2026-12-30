@@ -7,15 +7,18 @@ import os
 import sqlite3
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone, tzinfo
+from datetime import date, datetime, timezone, tzinfo
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
+
+from reportlab.lib.pagesizes import A4
 
 from ..config import output_dir
 from ..db import utc_now_iso
 from ..learning import library as lib
 from ..notebook import Notebook, edition_items
+from ..pdf.covers import cover_for, load_covers
 from ..pdf.fonts import get_fonts
 from ..pdf.render import PAGES, build_pdf
 from . import fixtures
@@ -61,11 +64,26 @@ def validate_pdf(path: Path, pages: int = PAGES, publication: str = "") -> list[
     if len(reader.pages) != pages:
         problems.append(f"expected {pages} pages, found {len(reader.pages)}")
     for i, page in enumerate(reader.pages, 1):
+        if abs(float(page.mediabox.width) - A4[0]) > 0.5 or abs(float(page.mediabox.height) - A4[1]) > 0.5:
+            problems.append(f"page {i} is not A4")
         if len((page.extract_text() or "").strip()) < 40:
             problems.append(f"page {i} has almost no readable text")
     if reader.pages and publication and publication.lower() not in (reader.pages[0].extract_text() or "").lower():
         problems.append("masthead text not found on page 1")
     return problems
+
+
+def _previous_cover(conn: sqlite3.Connection, day: date) -> str:
+    row = conn.execute("SELECT digest FROM editions WHERE kind = 'real' AND edition_date < ? ORDER BY edition_date DESC LIMIT 1",
+                       (day.isoformat(),)).fetchone()
+    return json.loads(row["digest"] or "{}").get("cover", "") if row else ""
+
+
+def _subject_line(ed: Edition, learning: lib.Learning) -> str:
+    if not ed.headlines:
+        return f"A quiet day in AI. Could you explain {ed.concept.name} to a friend?"
+    lead = ed.headlines[0]
+    return lib.subject_line(lead.title, lead.theme, learning.subjects, ed.day)
 
 
 def digest(ed: Edition) -> dict[str, Any]:
@@ -131,6 +149,7 @@ def build_edition(
         sel = fixtures.sample_selection(now) if kind == "sample" else select_stories(conn, cfg, now)
         learning = learning or lib.load_learning(root)
         fonts = get_fonts(root)
+        cover = cover_for(day, load_covers(root), _previous_cover(conn, day))
         notebook_url = Notebook.load(root).link(key) if kind == "real" else ""
 
         tmp = out_path.with_suffix(".building.pdf")
@@ -140,7 +159,7 @@ def build_edition(
         for step, limits in enumerate(LIMIT_STEPS):
             candidate = compose_edition(sel, learning, cfg, day, issue_no, kind, limits)
             try:
-                pages = build_pdf(candidate, tmp, fonts, tz, notebook_url)
+                pages = build_pdf(candidate, tmp, fonts, tz, notebook_url, cover)
             except Exception as exc:  # noqa: BLE001 - layout overflow: try again with less
                 notes.append(f"layout attempt {step + 1} failed ({type(exc).__name__}); using fewer stories")
                 continue
@@ -171,7 +190,8 @@ def build_edition(
                    ON CONFLICT(edition_date) DO UPDATE SET pdf_path=excluded.pdf_path, status=excluded.status,
                        page_count=excluded.page_count, built_at=excluded.built_at, attempts=0, kind=excluded.kind,
                        story_count=excluded.story_count, digest=excluded.digest, sent_at=NULL, last_error=NULL""",
-                (key, str(out_path), "built", pages, utc_now_iso(), kind, story_count, json.dumps(digest(edition))),
+                (key, str(out_path), "built", pages, utc_now_iso(), kind, story_count, json.dumps({**digest(edition), "cover": cover.name if cover else "",
+                                                      "subject": _subject_line(edition, learning)})),
             )
             if kind == "real" and edition.used_article_ids:
                 conn.executemany("UPDATE articles SET used_in_edition = ? WHERE id = ?",

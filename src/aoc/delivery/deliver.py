@@ -25,13 +25,13 @@ class DeliverResult:
     permanent: bool = False   # True when retrying cannot help (needs a human)
 
 
-def _subject(cfg: dict[str, Any], key: str, kind: str) -> str:
+def _subject(cfg: dict[str, Any], key: str, kind: str, line: str = "") -> str:
     prefix = cfg["email"]["subject_prefix"]
     if kind == "sample":
         return f"{prefix} - SAMPLE edition (test data)"
     if kind == "preview":
         return f"{prefix} - preview"
-    return f"{prefix} - {key}"
+    return line or f"{prefix} - {key}"
 
 
 def default_body(kind: str, headlines: list[str] | None = None, question: str = "") -> str:
@@ -77,7 +77,7 @@ def deliver_edition(
         link = notebook.link(key, private=True) if notebook.ready and row["kind"] == "real" else ""
         html = html_body(digest, row["kind"], cfg["publication"]["name"], cfg["publication"]["tagline"], link)
     question = ((digest or {}).get("question") or {}).get("text", "")
-    msg = build_message(settings, Path(row["pdf_path"]), _subject(cfg, key, row["kind"]),
+    msg = build_message(settings, Path(row["pdf_path"]), _subject(cfg, key, row["kind"], (digest or {}).get("subject", "")),
                         default_body(row["kind"], headlines, question), html)
     retry_cfg = cfg["email"]
     res = send_email(settings, msg, retries=int(retry_cfg["retries"]),

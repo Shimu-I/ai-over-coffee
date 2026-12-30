@@ -8,7 +8,7 @@ import ssl
 import time
 from dataclasses import dataclass
 from email.message import EmailMessage
-from email.utils import formatdate, make_msgid
+from email.utils import formataddr, formatdate, make_msgid
 from pathlib import Path
 from typing import Callable, Mapping
 
@@ -141,7 +141,7 @@ def build_plain_message(settings: MailSettings, subject: str, body: str) -> Emai
     """A text-only email: health alerts as they are, editions before the PDF and HTML are added."""
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = settings.sender
+    msg["From"] = settings.sender if "<" in settings.sender else formataddr(("AI Over Coffee", settings.sender))
     msg["To"] = ", ".join(settings.recipients)
     msg["Date"] = formatdate(localtime=True)
     domain = settings.sender.split("@")[-1] if "@" in settings.sender else "localhost"

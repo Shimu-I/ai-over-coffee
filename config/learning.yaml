@@ -282,3 +282,36 @@ brainstorm:
     - "What is one small thing you could try today because of something you read here?"
     - "Which story would you bring up at dinner, and what would you ask the table?"
     - "What are you avoiding learning, and what would the first ten minutes look like?"
+
+# The email's subject line is the lead story followed by one of these.
+subjects:
+  security:
+    - "Could it happen to you?"
+    - "Who else is exposed?"
+    - "What would you lock down first?"
+  open:
+    - "What would you build with it?"
+    - "Who quietly loses?"
+  policy:
+    - "Who should decide?"
+    - "Safer, or just busier?"
+  business:
+    - "Smart bet, or bubble?"
+    - "Who is really paying?"
+    - "What would you do as the rival?"
+  compute:
+    - "Where does the bottleneck move next?"
+    - "What gets cheap enough to try?"
+  research:
+    - "Would you bet on it?"
+    - "What would prove it wrong?"
+  model:
+    - "What would you trust it with?"
+    - "Which skill matters more now?"
+    - "Useful, or just a good demo?"
+  company:
+    - "What did they leave out?"
+    - "Would you switch?"
+  industry:
+    - "Will it matter in a year?"
+    - "Whose work changes first?"

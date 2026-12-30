@@ -18,12 +18,14 @@ from xml.sax.saxutils import escape
 from reportlab.lib.colors import Color, HexColor
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import Flowable, Paragraph, Spacer
 
 from ..editorial.compose import TOPIC_NAMES, Edition, Story
 from ..processing.text import extractive_summary, shorten
+from .covers import Cover, band_image
 from .fonts import FontSet, sanitize
 
 ESPRESSO = HexColor("#2a1712")
@@ -304,6 +306,17 @@ class Renderer:
         band = 506.0 if len(ed.headlines) < 4 else 474.0
         self.box(0, 0, W, H, PAPER)
         self.box(0, H - band, W, band, ESPRESSO)
+        lw = 306.0
+        if self.cover:
+            photo = band_image(self.cover, W, band, (M + lw + 6) / W, 150 / band)
+            c.drawImage(ImageReader(photo), 0, H - band, W, band)
+        else:
+            c.saveState()                     # no photos: the drawn cup, which may bleed off the right edge
+            p = c.beginPath()
+            p.rect(0, H - band, W, band)
+            c.clipPath(p, stroke=0, fill=0)
+            self.cup_top(W - 78, H - band + 200, 150)
+            c.restoreState()
         self.label(M, H - 32, self.date_label(), 8.5, MILK, self.f.sans)
         self.label(W - M, H - 32, self.issue_label(), 8.5, CREMA, right=True)
         name = self.clean(ed.publication)
@@ -313,14 +326,6 @@ class Renderer:
         self.label(M, base - 24, ed.tagline, 13, HexColor("#d9c3b2"), self.f.serif_italic)
         top, bottom = base - 52, H - band + 26
 
-        c.saveState()                         # the cup may bleed off the right edge but not out of the band
-        p = c.beginPath()
-        p.rect(0, H - band, W, band)
-        c.clipPath(p, stroke=0, fill=0)
-        self.cup_top(W - 78, H - band + 200, 150)
-        c.restoreState()
-
-        lw = 306.0
         if ed.quiet:
             self.fitted(lambda s: [
                 self.head("A quiet news day.", 34 * s, WHITE), Spacer(1, 12 * s),
@@ -568,11 +573,11 @@ def hexa(color: Color) -> str:
     return "#" + color.hexval()[2:]
 
 
-def build_pdf(ed: Edition, path: Path, fonts: FontSet, tz: tzinfo, notebook_url: str = "") -> int:
+def build_pdf(ed: Edition, path: Path, fonts: FontSet, tz: tzinfo, notebook_url: str = "", cover: Cover | None = None) -> int:
     """Write the PDF and return its page count (always PAGES; LayoutError if the text cannot fit)."""
     c = Canvas(str(path), pagesize=A4)
     r = Renderer(ed, fonts, tz, c)
-    r.notebook_url = notebook_url
+    r.notebook_url, r.cover = notebook_url, cover
     c.setTitle(f"{ed.publication} - {r.date_label()}")
     c.setAuthor(ed.publication)
     c.setSubject("Daily AI and machine learning briefing")

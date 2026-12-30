@@ -44,6 +44,7 @@ Everything here is numbered so the story reads in order.
 - [0019 GitHub Actions builds the paper daily, checks changes and publishes releases](decisions/0019-cloud-builds-and-releases.md)
 - [0020 Worldwide sources, balanced subjects, and one story per event](decisions/0020-worldwide-sources-and-balance.md)
 - [0021 A private reading notebook, with weekly and monthly reports](decisions/0021-reading-notebook-and-reports.md)
+- [0022 A different front-page photo each day, and a subject line from the news](decisions/0022-photo-covers-and-subject-lines.md)
 
 ## Patches
 
