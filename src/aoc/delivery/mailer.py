@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable, Mapping
 
 TIMEOUT = 30
+PHOTO_ID = "front-page"
 GMAIL_HINT = ("Login rejected. For Gmail, use an App Password (it needs 2-Step Verification), "
               "not your normal password. Run: scripts/aoc setup")
 
@@ -67,10 +68,12 @@ class SendResult:
 
 
 def build_message(settings: MailSettings, pdf_path: Path, subject: str, body: str,
-                  html: str | None = None) -> EmailMessage:
+                  html: str | None = None, photo: bytes = b"") -> EmailMessage:
     msg = build_plain_message(settings, subject, body)
     if html:
         msg.add_alternative(html, subtype="html")
+        if photo:          # travels inside the email, so nothing is loaded from a server and opening it is not tracked
+            msg.get_payload()[-1].add_related(photo, "image", "jpeg", cid=f"<{PHOTO_ID}>", disposition="inline", filename="front-page.jpg")
     msg.add_attachment(pdf_path.read_bytes(), maintype="application", subtype="pdf", filename=pdf_path.name)
     return msg
 

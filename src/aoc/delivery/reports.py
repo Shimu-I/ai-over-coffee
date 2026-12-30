@@ -17,7 +17,7 @@ def send_report(cfg: dict[str, Any], nb: Notebook, r: Report, send_fn: Callable 
     settings = MailSettings.from_env()
     if settings.missing():
         return "email is not set up"
-    msg = build_plain_message(settings, f"{cfg['email']['subject_prefix']} - your {r.name} in reading: {r.span}", report_text(r))
+    msg = build_plain_message(settings, f"{cfg['email']['subject_prefix']}: your {r.name} in reading: {r.span}", report_text(r))
     msg.add_alternative(report_html(r, cfg["publication"]["name"], nb.link(r.last.isoformat(), private=True)), subtype="html")
     mail = cfg["email"]
     res = send_fn(settings, msg, retries=int(mail["retries"]), delays=tuple(float(d) for d in mail["retry_delays_seconds"]))

@@ -1,5 +1,5 @@
-"""The HTML email: the front page in brief, in the same colours as the PDF. Inline styles and tables only,
-no images and no tracking, because that is what mail programs render reliably."""
+"""The HTML email: the front page in brief, in the same colours as the PDF. Tables and inline styles, because that is
+what mail programs render reliably. The one picture travels inside the email, so nothing is loaded or tracked."""
 
 from __future__ import annotations
 
@@ -10,63 +10,116 @@ from ..notebook import Report
 
 SERIF = "Georgia,'Times New Roman',serif"
 SANS = "Helvetica,Arial,sans-serif"
+ESPRESSO, CREMA, TEAL, CREAM, PAPER, INK = "#2a1712", "#eca33d", "#0b6660", "#f3ede5", "#fdfcfa", "#1f1613"
 
 
 def _link(url: str) -> str:
     return escape(url, quote=True) if url.startswith(("https://", "http://")) else "#"
 
 
-def _story(s: dict[str, Any], lead: bool) -> str:
-    title, body, src = (("#ffffff", "#f3ede5", "#eca33d") if lead else ("#1f1613", "#3d322d", "#0b6660"))
-    summary = (f'<p style="margin:8px 0 0;font:{17 if lead else 15}px/1.5 {SERIF};color:{body}">{escape(s["summary"])}</p>'
-               if s.get("summary") else "")
-    return (f'<p style="margin:0 0 6px;font:bold 12px {SANS};color:{src}">{escape(s["source"])}</p>'
-            f'<a href="{_link(s["url"])}" style="font:bold {28 if lead else 19}px/1.2 {SERIF};color:{title};'
-            f'text-decoration:none">{escape(s["title"])}</a>{summary}'
-            f'<p style="margin:10px 0 0"><a href="{_link(s["url"])}" style="font:bold 14px {SANS};color:{src};'
-            f'text-decoration:underline">Read the full story</a></p>')
+def _button(url: str, text: str, back: str = TEAL, fore: str = "#ffffff") -> str:
+    return (f'<a href="{_link(url)}" style="display:inline-block;padding:13px 24px;background:{back};border-radius:26px;'
+            f'font:bold 15px {SANS};color:{fore};text-decoration:none">{escape(text)}</a>')
 
 
-def _button(url: str, text: str) -> str:
-    return (f'<a href="{_link(url)}" style="display:inline-block;padding:13px 22px;background:#0b6660;border-radius:24px;'
-            f'font:bold 15px {SANS};color:#ffffff;text-decoration:none">{escape(text)}</a>')
+def _page(rows: str, preview: str = "") -> str:
+    """The frame every email shares. `preview` is the line an inbox shows after the subject."""
+    hidden = f'<div style="display:none;max-height:0;overflow:hidden">{escape(preview)}{"&#8203; " * 60}</div>' if preview else ""
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only">'
+        "<style>@media(max-width:480px){.p{padding-left:20px!important;padding-right:20px!important}.h{font-size:26px!important}}</style></head>"
+        f'<body style="margin:0;padding:0;background:{CREAM}">{hidden}'
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{CREAM}"><tr>'
+        '<td align="center" style="padding:20px 8px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        f'style="max-width:620px;background:{PAPER};border-radius:20px;overflow:hidden">{rows}</table></td></tr></table></body></html>')
 
 
-def html_body(digest: dict[str, Any], kind: str, publication: str, tagline: str, notebook: str = "") -> str:
+def _card(inner: str, back: str, pad: str = "10px 20px") -> str:
+    return (f'<tr><td class="p" style="padding:{pad}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+            f'<td style="padding:26px 28px;background:{back};border-radius:16px">{inner}</td></tr></table></td></tr>')
+
+
+def _by(s: dict[str, Any], topics: dict[str, str], strong: str, soft: str) -> str:
+    topic = topics.get(s["url"], "")
+    return (f'<p style="margin:0 0 8px;font:13px {SANS};color:{soft}"><b style="color:{strong}">{escape(s["source"])}</b>'
+            f'{"&ensp;" + escape(topic) if topic else ""}</p>')
+
+
+def _lead(s: dict[str, Any], topics: dict[str, str]) -> str:
+    summary = f'<p style="margin:12px 0 0;font:17px/1.55 {SERIF};color:#f3ede5">{escape(s["summary"])}</p>' if s.get("summary") else ""
+    return (_by(s, topics, CREMA, "#d9c3b2")
+            + f'<a class="h" href="{_link(s["url"])}" style="font:bold 32px/1.18 {SERIF};color:#ffffff;text-decoration:none">{escape(s["title"])}</a>'
+            f'{summary}<p style="margin:22px 0 0">{_button(s["url"], "Read the full story", CREMA, ESPRESSO)}</p>')
+
+
+def _story(s: dict[str, Any], topics: dict[str, str], last: bool) -> str:
+    summary = f'<p style="margin:8px 0 0;font:15px/1.5 {SERIF};color:#4a3d37">{escape(s["summary"])}</p>' if s.get("summary") else ""
+    line = "" if last else "border-bottom:1px solid #e6ddd3"
+    return (f'<tr><td class="p" style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+            f'<td style="padding:22px 0;{line}">{_by(s, topics, TEAL, "#75675f")}'
+            f'<a href="{_link(s["url"])}" style="font:bold 20px/1.25 {SERIF};color:{INK};text-decoration:none">{escape(s["title"])}</a>{summary}'
+            f'<p style="margin:10px 0 0"><a href="{_link(s["url"])}" style="font:bold 14px {SANS};color:{TEAL};text-decoration:none">'
+            "Read it&nbsp;&rarr;</a></p></td></tr></table></td></tr>")
+
+
+def _inside(digest: dict[str, Any]) -> str:
+    """What is in the attached PDF, in numbers."""
+    c = digest.get("counts") or {}
+    parts = [(len(digest.get("headlines") or []) + c.get("also", 0), "stories"), (c.get("research", 0), "new papers"),
+             (c.get("questions", 0), "questions")]
+    cells = "".join(f'<td align="center" width="33%" style="font:13px {SANS};color:#75675f"><span style="font:bold 30px/1.2 {SERIF};color:{INK}">'
+                    f"{n}</span><br>{name}</td>" for n, name in parts if n)
+    table = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>{cells}</tr></table>' if cells else ""
+    return (f'{table}<p style="margin:{16 if table else 0}px 0 0;font:15px/1.5 {SERIF};color:#4a3d37;text-align:center">'
+            "The full five-page edition is attached as a PDF.</p>")
+
+
+def html_body(digest: dict[str, Any], kind: str, publication: str, tagline: str, notebook: str = "", photo: str = "") -> str:
+    """`photo` is the address of the banner, which already has the paper's name on it."""
     heads = digest.get("headlines") or []
+    topics = {i["url"]: i.get("topic", "") for i in digest.get("items") or [] if i.get("url")}
     note = {"sample": "Sample edition: made-up test stories, not real news.",
             "preview": "Preview: real news, not counted as today's edition."}.get(kind, "")
     issue = f'Issue No. {digest["issue"]}' if digest.get("issue") else kind.capitalize() if kind != "real" else ""
-    lead = _story(heads[0], True) if heads else (
-        f'<p style="margin:0;font:bold 28px/1.2 {SERIF};color:#ffffff">A quiet news day.</p>'
-        f'<p style="margin:8px 0 0;font:17px/1.5 {SERIF};color:#f3ede5">Nothing cleared the bar for the front page. '
+    dark = f"background:{ESPRESSO}"
+    rows = (f'<tr><td class="p" style="padding:18px 32px;{dark};border-radius:20px 20px 0 0"><table role="presentation" width="100%" cellpadding="0" '
+            f'cellspacing="0"><tr><td style="font:13px {SANS};color:#d9c3b2">{escape(digest.get("date", ""))}</td>'
+            f'<td align="right" style="font:bold 13px {SANS};color:{CREMA}">{escape(issue)}</td></tr></table></td></tr>')
+    if photo:
+        rows += (f'<tr><td style="{dark};font-size:0;line-height:0"><img src="{escape(photo, quote=True)}" width="620" alt="{escape(publication, quote=True)}" '
+                 f'style="display:block;width:100%;height:auto;border:0;font:bold 42px/1.4 {SERIF};color:#ffffff"></td></tr>')
+    else:
+        rows += (f'<tr><td class="p" style="padding:6px 32px 28px;{dark}"><p style="margin:0;font:bold 46px/1.1 {SERIF};color:#ffffff">{escape(publication)}</p>'
+                 f'<p style="margin:6px 0 0;font:italic 17px {SERIF};color:#d9c3b2">{escape(tagline)}</p></td></tr>')
+    lead = _lead(heads[0], topics) if heads else (
+        f'<p class="h" style="margin:0;font:bold 32px/1.18 {SERIF};color:#ffffff">A quiet news day.</p>'
+        f'<p style="margin:12px 0 0;font:17px/1.55 {SERIF};color:#f3ede5">Nothing cleared the bar for the front page. '
         "The lesson and the questions are in the PDF.</p>")
-    rows = "".join(f'<tr><td style="padding:20px 32px;border-top:1px solid #d9cfc5">{_story(s, False)}</td></tr>' for s in heads[1:5])
+    rows += f'<tr><td class="p" style="padding:4px 32px 36px;{dark}">{lead}</td></tr>'
+    more = heads[1:5]
+    if more:
+        rows += (f'<tr><td class="p" style="padding:30px 32px 0;font:bold 26px/1.2 {SERIF};color:{INK}">Also today</td></tr>'
+                 + "".join(_story(s, topics, s is more[-1]) for s in more))
     concept, question = digest.get("concept") or {}, digest.get("question") or {}
     if concept:
-        rows += (f'<tr><td style="padding:24px 32px;background:#eca33d"><p style="margin:0 0 6px;font:italic 15px {SERIF};color:#4a2c20">'
-                 f'Today\'s idea</p><p style="margin:0;font:bold 24px/1.2 {SERIF};color:#2a1712">{escape(concept["name"])}</p>'
-                 f'<p style="margin:8px 0 0;font:16px/1.5 {SERIF};color:#2a1712">{escape(concept["what"])}</p></td></tr>')
-    if question:
-        about = f'<p style="margin:8px 0 0;font:13px {SANS};color:#0b6660">{escape(question["about"])}</p>' if question.get("about") else ""
-        rows += (f'<tr><td style="padding:24px 32px"><p style="margin:0 0 6px;font:italic 15px {SERIF};color:#75675f">To think over</p>'
-                 f'<p style="margin:0;font:bold 19px/1.3 {SERIF};color:#1f1613">{escape(question["text"])}</p>{about}</td></tr>')
-    if notebook:
-        rows += (f'<tr><td style="padding:8px 32px 28px">{_button(notebook, "Mark stories and answer online")}'
-                 f'<p style="margin:12px 0 0;font:13px/1.5 {SANS};color:#75675f">Your private notebook. This link opens it for anyone '
-                 'who has it, so do not forward this email.</p></td></tr>')
-    return (
-        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1"></head>'
-        '<body style="margin:0;padding:0;background:#f3ede5">'
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3ede5"><tr><td align="center" style="padding:16px 8px">'
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;background:#fdfcfa">'
-        f'<tr><td style="padding:28px 32px 32px;background:#2a1712"><p style="margin:0;font:13px {SANS};color:#d9c3b2">'
-        f'{escape(digest.get("date", ""))}{" &nbsp; " + escape(issue) if issue else ""}</p>'
-        f'<p style="margin:6px 0 0;font:bold 42px/1.1 {SERIF};color:#ffffff">{escape(publication)}</p>'
-        f'<p style="margin:4px 0 28px;font:italic 16px {SERIF};color:#d9c3b2">{escape(tagline)}</p>{lead}</td></tr>{rows}'
-        f'<tr><td style="padding:20px 32px 28px;border-top:1px solid #d9cfc5;font:13px/1.5 {SANS};color:#75675f">'
-        f'The full five-page edition is attached as a PDF. {escape(note)}</td></tr></table></td></tr></table></body></html>')
+        rows += _card(f'<p style="margin:0 0 6px;font:italic 15px {SERIF};color:#4a2c20">Today\'s idea</p>'
+                      f'<p style="margin:0;font:bold 25px/1.2 {SERIF};color:{ESPRESSO}">{escape(concept["name"])}</p>'
+                      f'<p style="margin:10px 0 0;font:16px/1.55 {SERIF};color:{ESPRESSO}">{escape(concept["what"])}</p>', CREMA, "14px 20px 8px")
+    if question or notebook:
+        ask = (f'<p style="margin:0 0 6px;font:italic 15px {SERIF};color:#cfe6e2">To think over</p>'
+               f'<p style="margin:0;font:bold 22px/1.3 {SERIF};color:#ffffff">{escape(question["text"])}</p>'
+               + (f'<p style="margin:8px 0 0;font:13px/1.45 {SANS};color:#cfe6e2">{escape(question["about"])}</p>' if question.get("about") else "")
+               ) if question else ""
+        if notebook:
+            ask += (f'<p style="margin:{22 if question else 0}px 0 0">{_button(notebook, "Mark stories and answer online", "#ffffff", TEAL)}</p>'
+                    f'<p style="margin:14px 0 0;font:13px/1.5 {SANS};color:#cfe6e2">Your private notebook. This link opens it for anyone '
+                    "who has it, so do not forward this email.</p>")
+        rows += _card(ask, TEAL, "8px 20px")
+    rows += _card(_inside(digest), CREAM, "8px 20px 20px")
+    if note:
+        rows += f'<tr><td class="p" align="center" style="padding:0 32px 24px;font:13px/1.5 {SANS};color:#75675f">{escape(note)}</td></tr>'
+    return _page(rows, heads[0].get("summary", "") if heads else "")
 
 
 def report_html(r: Report, publication: str, notebook: str = "") -> str:
@@ -113,18 +166,14 @@ def report_html(r: Report, publication: str, notebook: str = "") -> str:
             f'<p style="{p};margin-bottom:16px;white-space:pre-wrap">{escape(a[:600])}{"…" if len(a) > 600 else ""}</p>' for q, a in r.answers[:12]))
     if notebook:
         rows += f'<tr><td style="{td}">{_button(notebook, "Open my notebook")}</td></tr>'
-    return (
-        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#f3ede5">'
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3ede5"><tr><td align="center" style="padding:16px 8px">'
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;background:#fdfcfa">'
-        f'<tr><td style="padding:28px 32px 32px;background:#2a1712"><p style="margin:0;font:13px {SANS};color:#d9c3b2">{escape(publication)}: '
-        f'your {r.name} in reading</p><p style="margin:6px 0 18px;font:bold 30px/1.15 {SERIF};color:#ffffff">{escape(r.span)}</p>'
-        f'<p style="margin:0;font:bold 22px/1.25 {SERIF};color:#eca33d">{escape(head)}</p>'
-        f'<p style="margin:8px 0 0;font:17px/1.5 {SERIF};color:#f3ede5">{escape(facts)}</p></td></tr>{rows}'
-        f'<tr><td style="padding:20px 32px 28px;border-top:1px solid #d9cfc5;font:13px/1.5 {SANS};color:#75675f">'
-        "Counted from what you marked or opened in your notebook. Stories opened straight from the PDF or this email are not seen, "
-        "so mark those yourself.</td></tr></table></td></tr></table></body></html>")
+    top = (f'<tr><td class="p" style="padding:30px 32px 34px;background:{ESPRESSO};border-radius:20px 20px 0 0"><p style="margin:0;font:13px {SANS};color:#d9c3b2">'
+           f'{escape(publication)}: your {r.name} in reading</p><p style="margin:6px 0 18px;font:bold 32px/1.15 {SERIF};color:#ffffff">{escape(r.span)}</p>'
+           f'<p style="margin:0;font:bold 22px/1.25 {SERIF};color:{CREMA}">{escape(head)}</p>'
+           f'<p style="margin:8px 0 0;font:17px/1.5 {SERIF};color:#f3ede5">{escape(facts)}</p></td></tr>')
+    end = (f'<tr><td class="p" style="padding:20px 32px 28px;border-top:1px solid #d9cfc5;font:13px/1.5 {SANS};color:#75675f">'
+           "Counted from what you marked or opened in your notebook. Stories opened straight from the PDF or this email are not seen, "
+           "so mark those yourself.</td></tr>")
+    return _page(top + rows + end, f"{head}. {facts}")
 
 
 def report_text(r: Report) -> str:

@@ -12,7 +12,11 @@
   and darkened only as far as the text needs to be readable.
 - The email subject is the lead headline, shortened at a natural break if needed, and a short question about its theme.
   Breaches and hacks have their own questions. The questions are in `config/learning.yaml` under `subjects`.
-- The sender is shown as "AI Over Coffee", since the subject no longer says so. Every page is checked to be A4.
+- You then asked for the name back, to see where the email comes from, so the subject starts with "AI Over Coffee:".
+  `email.subject_prefix` in the settings changes it. The sender is shown as "AI Over Coffee" too.
+- The email opens with the day's photo and the paper's name drawn on it, because mail programs do not reliably put text
+  over a picture. The photo is inside the email, so nothing is loaded from a server and opening it is not tracked.
+- Every page is checked to be A4.
 
 ## Consequences
 - The drawn cup, whose ring showed the day's sources, appears only if there are no photos. Page 2 still has the chart.

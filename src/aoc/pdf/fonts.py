@@ -105,6 +105,14 @@ def get_fonts(root: Path | None = None) -> FontSet:
     return fs
 
 
+def serif_files(root: Path | None = None) -> tuple[str, str]:
+    """The bold and italic serif font files, for drawing words into a picture."""
+    found = _pick(SERIF, _index(root))
+    if not found:
+        raise FontError("no serif font found")
+    return str(found[1][1]), str(found[1][2])
+
+
 def sanitize(text: str, coverage: frozenset[int]) -> str:
     """Make text safe for the chosen fonts: drop invisible/emoji characters, fall back to
     plain letters for accents the font lacks, and show one '?' per run of anything else."""

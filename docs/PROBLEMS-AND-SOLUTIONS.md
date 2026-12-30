@@ -96,7 +96,7 @@ What went wrong or got in the way while building AI Over Coffee, how each was so
 | Limit | Effect |
 |---|---|
 | Rules choose the questions | They can feel general |
-| Email subjects can reach about 110 characters | Phones may cut off the question in the inbox list |
+| Email subjects can reach about 125 characters | Phones may cut off the question in the inbox list |
 | Reading outside the notebook is invisible | Those stories count as not read unless you mark them |
 | Schedules pause after 60 days without changes to the repository | They must be switched on again by hand |
 

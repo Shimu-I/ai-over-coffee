@@ -208,7 +208,7 @@ class EndToEndTests(CliTestCase):
 
             self.assertEqual(len(sent), 1)
             msg = sent[0]
-            self.assertNotIn("AI Over Coffee", msg["Subject"])          # the news, not the paper's name
+            self.assertRegex(msg["Subject"], r"^AI Over Coffee: \D")         # the paper's name, then the news
             self.assertIn("AI Over Coffee", msg["From"])
             (att,) = list(msg.iter_attachments())
             self.assertEqual(att.get_content_type(), "application/pdf")

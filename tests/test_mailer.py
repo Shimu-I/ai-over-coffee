@@ -208,8 +208,8 @@ class DeliverTests(unittest.TestCase):
         self.assertTrue(all(r.status == "sent" for r in results))
 
     def test_subjects(self):
-        self.assertEqual(deliver._subject(CFG, "2026-11-25", "real"), "AI Over Coffee - 2026-11-25")
-        self.assertEqual(deliver._subject(CFG, "2026-11-25", "real", "News. Why?"), "News. Why?")
+        self.assertEqual(deliver._subject(CFG, "2026-11-25", "real"), "AI Over Coffee: 2026-11-25")
+        self.assertEqual(deliver._subject(CFG, "2026-11-25", "real", "News. Why?"), "AI Over Coffee: News. Why?")
         self.assertIn("SAMPLE", deliver._subject(CFG, "sample-x", "sample"))
         self.assertIn("preview", deliver._subject(CFG, "preview-x", "preview"))
 
@@ -228,6 +228,24 @@ class TemplateTests(unittest.TestCase):
         self.assertNotIn("<img", html)
         for needle in ("Issue No. 3", "Agents", "What next?", "attached as a PDF"):
             self.assertIn(needle, html)
+
+    def test_the_photo_travels_inside_the_email(self):
+        html = html_body(self.DIGEST, "real", "AI Over Coffee", "tagline", photo=f"cid:{mailer.PHOTO_ID}")
+        self.assertIn('src="cid:front-page"', html)
+        self.assertNotIn('src="http', html)                       # nothing is loaded from a server
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf = Path(tmp) / "a.pdf"
+            pdf.write_bytes(b"%PDF-1.4 x")
+            msg = mailer.build_message(settings(), pdf, "S", "B", html, b"jpeg bytes")
+        self.assertEqual([a.get_filename() for a in msg.iter_attachments()], ["a.pdf"])
+        (img,) = [p for p in msg.walk() if p.get_content_type() == "image/jpeg"]
+        self.assertEqual((img["Content-ID"], img.get_content_disposition()), ("<front-page>", "inline"))
+        self.assertIn("cid:front-page", msg.get_body(("html",)).get_content())
+        self.assertEqual(msg.get_body(("plain",)).get_content().strip(), "B")
+
+    def test_banner_is_a_picture_and_optional(self):
+        self.assertTrue(deliver._banner(CFG, "01").startswith(b"\xff\xd8"))
+        self.assertEqual(deliver._banner(CFG, "no such photo"), b"")
 
     def test_quiet_day_email(self):
         html = html_body({**self.DIGEST, "headlines": []}, "real", "AI Over Coffee", "tagline")

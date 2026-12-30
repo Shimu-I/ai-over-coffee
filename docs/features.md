@@ -27,7 +27,8 @@ A quiet news day says so instead of padding. Tap any story, paper or study item 
 - Nothing is rewritten; every story links to its source.
 
 ## Delivery
-- The subject line is the day's lead story and a question about it.
+- The subject line is the paper's name, the day's lead story and a question about it.
+- The email opens with the same photo as that day's front page. It travels inside the email, so opening it is not tracked.
 - Emailed as a designed message with the PDF attached, through Gmail (App Password), retried on temporary failures, never sent
   twice. Secrets live in a private file, never in the project.
 

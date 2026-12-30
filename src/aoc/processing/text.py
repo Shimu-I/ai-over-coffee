@@ -16,7 +16,7 @@ _CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\u200b-\u200f\u2028\u2029\ufe
 
 # Boilerplate that feeds append to every item.
 _BOILERPLATE = [
-    re.compile(r"\s*The post .{0,200}? appeared first on .{0,120}?\.?\s*$", re.I),
+    re.compile(r"\s*The (?:post|article) .{0,250}? appeared first on .{0,120}?\.?\s*$", re.I),
     re.compile(r"\s*(Continue reading|Read more|Read the full (?:story|article)|Learn more)\b.{0,80}$", re.I),
     re.compile(r"\s*\[(?:…|\.\.\.|&#8230;)\]\s*$"),
     re.compile(r"^\s*arXiv:\S+\s+Announce Type:\s*[\w-]+\s*Abstract:\s*", re.I),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -13,8 +14,12 @@ from typing import Any, Callable
 from ..config import project_root
 from ..db import utc_now_iso
 from ..notebook import Notebook
-from .mailer import MailSettings, build_message, connect, send_email
+from ..pdf.covers import email_banner, load_covers
+from ..pdf.fonts import serif_files
+from .mailer import PHOTO_ID, MailSettings, build_message, connect, send_email
 from .template import html_body
+
+log = logging.getLogger("aoc.deliver")
 
 
 @dataclass
@@ -31,7 +36,20 @@ def _subject(cfg: dict[str, Any], key: str, kind: str, line: str = "") -> str:
         return f"{prefix} - SAMPLE edition (test data)"
     if kind == "preview":
         return f"{prefix} - preview"
-    return line or f"{prefix} - {key}"
+    return f"{prefix}: {line or key}"
+
+
+def _banner(cfg: dict[str, Any], name: str) -> bytes:
+    """The same photo as the PDF's front page. Without it the email has a plain heading, so no error here matters."""
+    try:
+        cover = next((c for c in load_covers(project_root()) if c.name == name), None)
+        if not cover:
+            return b""
+        bold, italic = serif_files(project_root())
+        return email_banner(cover, cfg["publication"]["name"], cfg["publication"]["tagline"], bold, italic)
+    except Exception as exc:  # noqa: BLE001 - a picture must never stop the paper
+        log.warning("email photo skipped: %s", type(exc).__name__)
+        return b""
 
 
 def default_body(kind: str, headlines: list[str] | None = None, question: str = "") -> str:
@@ -70,15 +88,17 @@ def deliver_edition(
                              permanent=True)
 
     digest = json.loads(row["digest"]) if row["digest"] else None      # editions built before schema v3 have none
-    html = None
+    html, photo = None, b""
     if digest:
         headlines = [f"{h['title']}\n    {h['url']}" for h in digest["headlines"]] or headlines
         notebook = Notebook.load(project_root())
         link = notebook.link(key, private=True) if notebook.ready and row["kind"] == "real" else ""
-        html = html_body(digest, row["kind"], cfg["publication"]["name"], cfg["publication"]["tagline"], link)
+        photo = _banner(cfg, digest.get("cover", ""))
+        html = html_body(digest, row["kind"], cfg["publication"]["name"], cfg["publication"]["tagline"], link,
+                         f"cid:{PHOTO_ID}" if photo else "")
     question = ((digest or {}).get("question") or {}).get("text", "")
     msg = build_message(settings, Path(row["pdf_path"]), _subject(cfg, key, row["kind"], (digest or {}).get("subject", "")),
-                        default_body(row["kind"], headlines, question), html)
+                        default_body(row["kind"], headlines, question), html, photo)
     retry_cfg = cfg["email"]
     res = send_email(settings, msg, retries=int(retry_cfg["retries"]),
                      delays=tuple(float(d) for d in retry_cfg["retry_delays_seconds"]),

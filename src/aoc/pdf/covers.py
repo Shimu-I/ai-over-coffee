@@ -10,7 +10,7 @@ from io import BytesIO
 from pathlib import Path
 
 import yaml
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 ESPRESSO = (42, 23, 18)
 EPOCH = date(2026, 12, 30).toordinal()
@@ -101,9 +101,8 @@ def _shade(im: Image.Image, left: float, top: float, column: float, head: float)
     return Image.composite(Image.new("RGB", im.size, ESPRESSO), im, mask.resize(im.size, Image.Resampling.BICUBIC))
 
 
-def band_image(cover: Cover, width: float, height: float, column: float, head: float) -> BytesIO:
-    """A JPEG that fills width x height. `column`: how far across the story text reaches; `head`: how far down
-    the title reaches (both fractions). Shading grows until small text passes 4.5:1 and the title 3:1."""
+def _framed(cover: Cover, width: float, height: float) -> Image.Image:
+    """The photo, mirrored if needed and cropped to the shape, PIXELS wide."""
     im = Image.open(cover.path).convert("RGB")
     if cover.flip:
         im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
@@ -112,7 +111,47 @@ def band_image(cover: Cover, width: float, height: float, column: float, head: f
     ch = cw * height / width
     x0 = min(max(cover.x * w - 0.8 * cw, 0), w - cw)       # the subject sits right of the text
     im = im.crop((round(x0), round((h - ch) / 2), round(x0 + cw), round((h + ch) / 2)))
-    im = im.resize((PIXELS, round(PIXELS * height / width)), Image.Resampling.LANCZOS)
+    return im.resize((PIXELS, round(PIXELS * height / width)), Image.Resampling.LANCZOS)
+
+
+def _jpeg(im: Image.Image) -> BytesIO:
+    buf = BytesIO()
+    im.save(buf, "JPEG", quality=86, optimize=True)
+    buf.seek(0)
+    return buf
+
+
+def email_banner(cover: Cover, name: str, tagline: str, bold: str, italic: str) -> bytes:
+    """The top of the email: the day's photo with the paper's name on it, melting into the colour below.
+    The words are part of the picture because mail programs do not reliably put text over one."""
+    im = _framed(cover, 620, 330)
+    w, h = im.size
+    left, box = 0.35, (0.0, 0.1, 0.5, 0.75)
+    out = _shade(im, left, 0, 0.5, 0)
+    while left < 0.96 and brightest(out, box) > 0.12:
+        left += 0.03
+        out = _shade(im, left, 0, 0.5, 0)
+    fade = Image.new("L", (1, 100))
+    fade.putdata([round(255 * _ramp(j / 100, 0.6, 0.98)) for j in range(100)])
+    out = Image.composite(Image.new("RGB", (w, h), ESPRESSO), out, fade.resize((w, h), Image.Resampling.BICUBIC))
+    draw = ImageDraw.Draw(out)
+    size, words = 168, name.split()
+    cut = max(1, len(words) - 1)                     # two lines, so the name stays clear of the cup
+    lines = [t for t in (" ".join(words[:cut]), " ".join(words[cut:])) if t]
+    while size > 40 and max(draw.textlength(t, ImageFont.truetype(bold, size)) for t in lines) > w * 0.46:
+        size -= 2
+    y = h * 0.30
+    for t in lines:
+        draw.text((62, y), t, font=ImageFont.truetype(bold, size), fill="white", anchor="ls")
+        y += size * 0.95
+    draw.text((66, y - size * 0.95 + 70), tagline, font=ImageFont.truetype(italic, 38), fill=(243, 225, 205), anchor="ls")
+    return _jpeg(out).getvalue()
+
+
+def band_image(cover: Cover, width: float, height: float, column: float, head: float) -> BytesIO:
+    """A JPEG that fills width x height. `column`: how far across the story text reaches; `head`: how far down
+    the title reaches (both fractions). Shading grows until small text passes 4.5:1 and the title 3:1."""
+    im = _framed(cover, width, height)
     left = top = 0.45
     out = _shade(im, left, top, column, head)
     while left < 0.96 and brightest(out, (0, head, column, 1)) > 0.055:
@@ -121,7 +160,4 @@ def band_image(cover: Cover, width: float, height: float, column: float, head: f
     while top < 0.96 and (brightest(out, (0, 0, 1, 0.09)) > 0.055 or brightest(out, (0, 0.09, 1, head)) > 0.2):
         top += 0.03
         out = _shade(im, left, top, column, head)
-    buf = BytesIO()
-    out.save(buf, "JPEG", quality=86, optimize=True)
-    buf.seek(0)
-    return buf
+    return _jpeg(out)

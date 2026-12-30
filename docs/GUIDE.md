@@ -18,7 +18,7 @@ month shows whether you are keeping up.
 
 ## How to use it each day
 
-1. **Open the morning email.** The subject is the day's lead story and a question about it. The PDF is attached.
+1. **Open the morning email.** The subject is "AI Over Coffee:", the day's lead story and a question about it. The PDF is attached.
 2. **Read the front page first.** It holds the stories that scored highest. Tap a story to open the original.
 3. **Open your notebook** with the **Mark stories and answer online** button in the email.
 4. **Mark each story.** Opening a story from the notebook marks it as read. You can also tap **Read**, or

@@ -60,7 +60,7 @@ The last page asks you to think about what you read, and the notebook shows whet
 - **Balanced subjects**: on any day that has them, a paper each on computer vision, LLMs, agents and machine learning,
   plus news on NVIDIA, a frontier lab and the world outside the US.
 - **A new look every day**: 34 coffee photos take turns on the front page, never the same one two days running.
-- **An email title worth opening**: the day's lead story and a short question about it.
+- **An email worth opening**: the lead story and a question in the title, and the day's photo at the top.
 - **Exactly five A4 pages**: front page, more stories, one idea explained, research, and questions.
 - **Tap to read**: every story, paper and study item opens its original.
 - **No repeats**: one event is one story, and a printed story never comes back.
