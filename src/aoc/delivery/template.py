@@ -20,7 +20,9 @@ def _story(s: dict[str, Any], lead: bool) -> str:
                if s.get("summary") else "")
     return (f'<p style="margin:0 0 6px;font:bold 12px {SANS};color:{src}">{escape(s["source"])}</p>'
             f'<a href="{_link(s["url"])}" style="font:bold {28 if lead else 19}px/1.2 {SERIF};color:{title};'
-            f'text-decoration:none">{escape(s["title"])}</a>{summary}')
+            f'text-decoration:none">{escape(s["title"])}</a>{summary}'
+            f'<p style="margin:10px 0 0"><a href="{_link(s["url"])}" style="font:bold 14px {SANS};color:{src};'
+            f'text-decoration:underline">Read the full story</a></p>')
 
 
 def html_body(digest: dict[str, Any], kind: str, publication: str, tagline: str) -> str:

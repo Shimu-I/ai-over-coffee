@@ -16,7 +16,7 @@ ai-over-coffee/
     ranking/           score importance
     editorial/         choose stories, write the edition
     learning/          concepts, study list, to-do list, questions
-    pdf/               fonts, QR codes, page layout
+    pdf/               fonts, page layout
     delivery/          email
     monitoring/        health checks, doctor
   .github/workflows/  tests, the daily cloud edition and releases

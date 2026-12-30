@@ -16,5 +16,8 @@
   If none does, page 1 still says it is a quiet day.
 - A feed's picture caption is never printed as a summary, and a publisher's own round-ups do not lead.
 
+- Links instead of QR codes: the paper is read on a screen, so every story, paper and study item opens its
+  original when tapped.
+
 ## Consequences
 The layout only works with ReportLab's canvas, not its flowing documents, so a new page means designing one.

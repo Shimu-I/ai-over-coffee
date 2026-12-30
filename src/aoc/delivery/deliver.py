@@ -40,7 +40,7 @@ def default_body(kind: str, headlines: list[str] | None = None, question: str = 
         lines += ["On the front page today:"] + [f"  - {h}" for h in headlines[:5]] + [""]
     if question:
         lines += ["To think over:", f"  {question}", ""]
-    lines += ["Scan the QR codes in the PDF to read the original sources.", "", "AI Over Coffee",
+    lines += ["Tap any story in the PDF to open the original article.", "", "AI Over Coffee",
               "The AI world, one morning at a time."]
     return "\n".join(lines)
 
@@ -70,7 +70,7 @@ def deliver_edition(
     digest = json.loads(row["digest"]) if row["digest"] else None      # editions built before schema v3 have none
     html = None
     if digest:
-        headlines = headlines or [h["title"] for h in digest["headlines"]]
+        headlines = [f"{h['title']}\n    {h['url']}" for h in digest["headlines"]] or headlines
         html = html_body(digest, row["kind"], cfg["publication"]["name"], cfg["publication"]["tagline"])
     question = ((digest or {}).get("question") or {}).get("text", "")
     msg = build_message(settings, Path(row["pdf_path"]), _subject(cfg, key, row["kind"]),

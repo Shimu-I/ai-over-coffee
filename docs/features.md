@@ -5,13 +5,13 @@ changes something you can see. Ideas for later are in [ideas.md](ideas.md).
 
 ## The paper
 Exactly five A4 pages, every day:
-1. **Front page**: the lead and up to four more stories, each with a QR code to the original.
+1. **Front page**: the lead and up to four more stories, each with a link to the original.
 2. **More stories**, and a chart of where the day's articles came from.
 3. **Understanding AI**: one idea explained simply, and five things to study with links.
 4. **Research radar**: up to five papers in the authors' own words.
 5. **Think it over**: six brainstorming questions about that day's stories with room to write, and ten to-dos.
 
-A quiet news day says so instead of padding. Titles and links are clickable on screen.
+A quiet news day says so instead of padding. Tap any story, paper or study item to open the original.
 
 ## Choosing and trusting
 - About twenty public feeds (company blogs, arXiv, industry press); sources without a feed are

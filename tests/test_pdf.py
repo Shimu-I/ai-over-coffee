@@ -83,22 +83,16 @@ class PdfTests(unittest.TestCase):
                 ed.concept = c
                 render.Renderer(ed, FONTS, TZ, render.Canvas("unused.pdf")).page3()
 
-    def test_qr_codes_encode_exactly_the_intended_urls_and_not_too_many(self):
-        calls = []
-        original = render.QrCodeWidget
-        render.QrCodeWidget = lambda url, *a, **k: (calls.append(url), original(url, *a, **k))[1]
-        try:
-            sel = fixtures.sample_selection(NOW)
-            ed, pages, text, tmp = build(sel)
-            self.addCleanup(tmp.cleanup)
-        finally:
-            render.QrCodeWidget = original
-        expected = {s.url for s in ed.headlines}
-        expected.add(ed.research[0].url)
-        expected.add(ed.concept.resources[0].url)
-        self.assertEqual(set(calls), expected)
-        self.assertLessEqual(len(calls), 7, "QR codes should be selective, not on every paragraph")
-        self.assertTrue(all(u.startswith("https://") for u in calls))
+    def test_every_story_paper_and_study_item_opens_its_original(self):
+        ed = compose.compose_edition(fixtures.sample_selection(NOW), LEARNING, CFG, DAY, 1, "real", compose.LIMIT_STEPS[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "t.pdf"
+            render.build_pdf(ed, path, FONTS, TZ)
+            links = [{a.get_object()["/A"]["/URI"] for a in page.get("/Annots", [])} for page in PdfReader(str(path)).pages]
+        self.assertEqual(links[0], {s.url for s in ed.headlines})
+        self.assertEqual(links[1], {s.url for s in ed.also})
+        self.assertEqual(links[2], {c.resources[0].url for c in [ed.concept, *ed.study]})
+        self.assertEqual(links[3], {s.url for s in ed.research})
 
     def test_real_edition_shows_issue_number_and_no_sample_banner(self):
         ed, pages, text, tmp = build(fixtures.sample_selection(NOW), kind="real", issue=7)

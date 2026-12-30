@@ -15,9 +15,6 @@ from typing import Callable, Sequence
 from urllib.parse import urlsplit
 from xml.sax.saxutils import escape
 
-from reportlab.graphics import renderPDF
-from reportlab.graphics.barcode.qr import QrCodeWidget
-from reportlab.graphics.shapes import Drawing
 from reportlab.lib.colors import Color, HexColor
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
@@ -96,6 +93,13 @@ class Renderer:
         parts = urlsplit(url)
         return shorten(parts.netloc.removeprefix("www.") + parts.path.rstrip("/"), n)
 
+    def site(self, url: str) -> str:
+        return shorten(urlsplit(url).netloc.removeprefix("www."), 34)
+
+    def go(self, text: str, size: float) -> Paragraph:
+        """A line that looks like a link. The tappable area itself is added around the whole item."""
+        return self.para(f"<u>{escape(self.clean(text))}</u>", size, font=self.f.sans_bold, color=TEAL, markup=True)
+
     def label(self, x: float, y: float, text: str, size: float = 8, color: Color = TEAL, font: str = "",
               right: bool = False) -> None:
         self.c.setFont(font or self.f.sans_bold, size)
@@ -125,7 +129,7 @@ class Renderer:
     def grid(self, variants: Sequence[Sequence[Build]], top: float, bottom: float, *, cols: int = 2, hi: float = 1.3,
              side: float = 0, max_row: float = 1e9, then: Callable[[int, float, float, float, float], None] | None = None) -> float:
         """Equal cells in rows, one shared type size, hairlines between rows. `side` keeps room at the
-        right of each cell (for a QR code); `then` draws it. `variants` run from fullest to shortest: the
+        right of each cell; `then` runs for every cell (to add its link). `variants` run from fullest to shortest: the
         first that fits at a comfortable size is used. Returns the bottom edge."""
         count = len(variants[0])
         rows = math.ceil(count / cols)
@@ -164,16 +168,13 @@ class Renderer:
     def link(self, url: str, x: float, y: float, w: float, h: float) -> None:
         self.c.linkURL(url, (x, y, x + w, y + h), relative=0)
 
-    def qr(self, url: str, x: float, top: float, size: float) -> None:
-        """A QR code on its own white tile (scanners need the light margin), also clickable."""
-        code = QrCodeWidget(url)
-        code.barLevel = "M"
-        x0, y0, x1, y1 = code.getBounds()
-        d = Drawing(size, size, transform=[size / (x1 - x0), 0, 0, size / (y1 - y0), 0, 0])
-        d.add(code)
-        self.box(x, top - size, size, size, WHITE)
-        renderPDF.draw(d, self.c, x, top - size)
-        self.link(url, x, top - size, size, size)
+    def button(self, x: float, y: float, text: str, url: str, fill: Color, ink: Color) -> None:
+        """A clearly tappable link: (x, y) is its lower left corner."""
+        text, size = self.clean(text), 9.5
+        w = stringWidth(text, self.f.sans_bold, size) + 26
+        self.box(x, y, w, 25, fill, 12.5)
+        self.label(x + 13, y + 9, text, size, ink)
+        self.link(url, x, y, w, 25)
 
     def cup_side(self, x: float, y: float, s: float, level: float, line: Color, fill: Color) -> None:
         """A small cup seen from the side, filled to `level` (0..1)."""
@@ -325,13 +326,11 @@ class Renderer:
         self.fitted(lambda s: [
             self.head(lead.title, 27 * s, WHITE), Spacer(1, 9 * s),
             self.meta(lead, 8 * min(s, 1.1), CREMA, HexColor("#d9c3b2")), Spacer(1, 9 * s),
-            self.para(lead.summary or "The publisher gave no summary. Scan the code to read the original.", 11 * s, color=MILK),
+            self.para(lead.summary or "The publisher gave no summary. Follow the link to read the original.", 11 * s, color=MILK),
             Spacer(1, 8 * s), self.why(lead, 10.2 * s, CREMA, HexColor("#e6d5c7"))],
-            M, top, lw, top - bottom, hi=1.24)
-        self.link(lead.url, M, bottom, lw, top - bottom)
-        q = 62.0
-        self.box(W - M - q - 8, bottom - 8, q + 8, q + 8, WHITE, 5)
-        self.qr(lead.url, W - M - q - 4, bottom + q - 4, q)
+            M, top, lw, top - bottom - 36, hi=1.24)
+        self.link(lead.url, M, bottom + 30, lw, top - bottom - 30)
+        self.button(M, bottom - 2, f"Read the full story at {self.site(lead.url)}", lead.url, CREMA, ESPRESSO)
 
         rest = ed.headlines[1:]
         if not rest:
@@ -341,13 +340,12 @@ class Renderer:
         for st in rest:                         # the same "why" twice on one page is noise
             fresh.append(st.why not in seen)
             seen.add(st.why)
-        variants = [[self.story(st, 13.4, 9.6, why=w and why, chars=n) for st, w in zip(rest, fresh)]
+        variants = [[self.story(st, 13.4, 9.6, why=w and why, chars=n, url=True) for st, w in zip(rest, fresh)]
                     for n, why in ((420, True), (420, False), (220, True), (220, False), (130, False), (0, False))]
 
-        def code(i: int, x: float, y: float, cw: float, rh: float) -> None:
-            self.qr(rest[i].url, x + cw - 46, y, 46)
-            self.link(rest[i].url, x, y - rh + 14, cw - 54, rh - 14)
-        self.grid(variants, H - band - 18, FOOT - 2, side=56, then=code, hi=1.24)
+        def tap(i: int, x: float, y: float, cw: float, rh: float) -> None:
+            self.link(rest[i].url, x, y - rh + 14, cw, rh - 14)
+        self.grid(variants, H - band - 18, FOOT - 2, then=tap, hi=1.24)
         self.footer(1)
 
     def story(self, st: Story, title: float, body: float, why: bool = False, chars: int = 420,
@@ -361,7 +359,7 @@ class Renderer:
             if why:
                 out += [Spacer(1, 4 * s), self.why(st, body * 0.95 * s)]
             if url:
-                out += [Spacer(1, 4 * s), self.para(self.short_url(st.url, 48), 7.4 * min(s, 1.1), font=self.f.sans, color=TEAL)]
+                out += [Spacer(1, 4 * s), self.go(f"Read it at {self.site(st.url)}", 8.2 * min(s, 1.1))]
             return out
         return build
 
@@ -427,24 +425,20 @@ class Renderer:
         self.label(M, H - 66, "Understanding AI: today's idea", 13, ROAST, self.f.serif_italic)
         res = k.resources[0]
         top, floor = H - 78, H - panel + 24
-        q = 78.0
-        low = 128.0                           # the lower strip: two notes and the QR code
+        low = 146.0                           # the lower strip: two notes and the link
         self.fitted(lambda s: [self.head(k.name, 40 * min(s, 1.2), ESPRESSO), Spacer(1, 12 * s),
                                self.para(k.what, 14.5 * s, color=ESPRESSO, lead=1.4)],
                     M, top, CW, top - floor - low - 14, hi=1.52)
-        nw = (CW - q - 2 * GAP) / 2
+        nw = (CW - GAP) / 2
         notes: list[Build] = [lambda s, a=a, b=b: [self.para(a, 9 * s, font=self.f.sans_bold, color=ESPRESSO), Spacer(1, 4 * s),
                                                   self.para(b, 10.6 * s, color=ESPRESSO)]
                               for a, b in (("Why it is interesting", k.interesting), ("Try it", k.task))]
-        s = self.scale_for([(b, nw) for b in notes], low - 12, 1.2, 0.72)
+        s = self.scale_for([(b, nw) for b in notes], low - 50, 1.2, 0.72)
         for i, b in enumerate(notes):
             x = M + i * (nw + GAP)
             self.hair(x, floor + low, nw, ESPRESSO, 1)
             self.put(b(s), x, floor + low - 10, nw)
-        self.box(W - M - q - 4, floor + low - q - 4, q + 8, q + 8, WHITE, 5)
-        self.qr(res.url, W - M - q, floor + low - 0, q)
-        self.put([self.para("Go deeper: " + shorten(res.title, 44), 7.4, font=self.f.sans, color=ESPRESSO)],
-                 W - M - q, floor + low - q - 8, q)
+        self.button(M, floor + 5, "Go deeper: " + shorten(res.title, 64), res.url, ESPRESSO, WHITE)
         if ed.concept_seen_in:
             self.label(M, H - panel + 11, "In today's news: " + shorten(ed.concept_seen_in, 92), 7.8, ROAST, self.f.sans)
 
@@ -461,7 +455,7 @@ class Renderer:
         def right(c) -> Build:
             r = c.resources[0]
             return lambda s: [self.para(r.title, 9 * s, font=self.f.sans, color=INK, lead=1.25),
-                              self.para(self.short_url(r.url, 36), 7.6 * s, font=self.f.sans, color=TEAL)]
+                              self.go(self.short_url(r.url, 34), 7.8 * s)]
         lw, rw = CW - 34 - 190, 170.0
         s = self.scale_for([(left(x), lw) for x in ed.study] + [(right(x), rw) for x in ed.study], rh - 13, 1.12, 0.72)
         for i, item in enumerate(ed.study):
@@ -486,16 +480,14 @@ class Renderer:
             lead, rest = ed.research[0], ed.research[1:]
             ph = 250.0 if rest else 330.0
             self.box(M, top - ph, CW, ph, ESPRESSO, 10)
-            q = 84.0
-            tw = CW - q - 66
+            tw = CW - 44
             self.fitted(lambda s: [
                 self.head(lead.title, 21 * s, WHITE), Spacer(1, 8 * s),
                 self.meta(lead, 8 * min(s, 1.1), CREMA, HexColor("#d9c3b2")), Spacer(1, 8 * s),
                 self.para(lead.summary or "No abstract was given in the feed.", 11 * s, color=MILK), Spacer(1, 7 * s),
-                self.why(lead, 10 * s, CREMA, HexColor("#e6d5c7"))], M + 22, top - 18, tw, ph - 36, hi=1.25)
-            self.box(W - M - q - 26, top - q - 26, q + 8, q + 8, WHITE, 5)
-            self.qr(lead.url, W - M - q - 22, top - 22, q)
-            self.label(W - M - q - 22, top - q - 42, "Scan for the paper", 7.6, HexColor("#d9c3b2"), self.f.sans)
+                self.why(lead, 10 * s, CREMA, HexColor("#e6d5c7"))], M + 22, top - 18, tw, ph - 68, hi=1.25)
+            self.link(lead.url, M + 22, top - ph + 46, tw, ph - 60)
+            self.button(M + 22, top - ph + 16, f"Read the paper at {self.site(lead.url)}", lead.url, CREMA, ESPRESSO)
             if rest:
                 def tap(i: int, x: float, y: float, cw: float, rh: float) -> None:
                     self.link(rest[i].url, x, y - rh + 14, cw, rh - 14)
