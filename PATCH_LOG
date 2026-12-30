@@ -1,2 +1,3 @@
 001  2026-11-24  Project skeleton, config, SQLite schema and source probe
 002  2026-12-30  Folder rules, docs, ledger and a smarter apply script
+003  2026-12-30  First edition end to end: collect, rank, 3-page PDF, email

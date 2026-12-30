@@ -1,42 +1,58 @@
-"""Command line entry point:  python -m aoc.cli <command>"""
+"""Command line entry point:  scripts/aoc <command>"""
 
 from __future__ import annotations
 
 import argparse
+import getpass
+import os
+import subprocess
 import sys
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
-from . import __version__
+from . import __version__, ui
 from . import patches as patches_mod
-from .config import db_path, load_config, load_sources, project_root
+from .config import (config_dir_env_path, db_path, env_file, env_file_is_private, load_config, load_env,
+                     load_sources, parse_env_text, project_root)
 from .db import SCHEMA_VERSION, current_version, init_db, sync_sources
 
 
-def cmd_init_db(_args: argparse.Namespace) -> int:
-    cfg = load_config()
-    path = db_path(cfg)
+def _open_db():
+    root = project_root()
+    cfg = load_config(root)
+    conn = init_db(db_path(cfg, root))
+    sync_sources(conn, load_sources(root))
+    return root, cfg, conn
+
+
+# ---- basics ----------------------------------------------------------------------
+
+def cmd_init_db(_a: argparse.Namespace) -> int:
+    root = project_root()
+    cfg = load_config(root)
+    path = db_path(cfg, root)
     conn = init_db(path)
-    n = sync_sources(conn, load_sources())
-    print(f"Database ready: {path}")
-    print(f"Schema version: {current_version(conn)} (latest {SCHEMA_VERSION})")
-    print(f"Sources synced from config: {n}")
+    n = sync_sources(conn, load_sources(root))
+    print(ui.ok(f"Database ready: {path}"))
+    print(f"  schema version {current_version(conn)} (latest {SCHEMA_VERSION}), {n} sources synced")
     conn.close()
     return 0
 
 
-def cmd_status(_args: argparse.Namespace) -> int:
-    cfg = load_config()
-    path = db_path(cfg)
-    if not path.exists():
-        print(f"No database yet at {path}. Run: scripts/aoc init-db")
-        return 1
-    conn = init_db(path)
+def cmd_status(_a: argparse.Namespace) -> int:
+    root, cfg, conn = _open_db()
     count = lambda sql: conn.execute(sql).fetchone()[0]  # noqa: E731
-    print(f"{cfg['publication']['name']} v{__version__}   root: {project_root()}")
-    print(f"schema version : {current_version(conn)}")
-    print(f"sources        : {count('SELECT COUNT(*) FROM sources')} "
+    print(f"{cfg['publication']['name']} v{__version__}   {root}")
+    print(f"  sources   : {count('SELECT COUNT(*) FROM sources')} "
           f"({count('SELECT COUNT(*) FROM sources WHERE feed_url IS NULL')} without a feed URL)")
-    print(f"articles       : {count('SELECT COUNT(*) FROM articles')}")
-    print(f"editions       : {count('SELECT COUNT(*) FROM editions')}")
+    print(f"  articles  : {count('SELECT COUNT(*) FROM articles')}")
+    last = conn.execute("SELECT edition_date, status, kind FROM editions ORDER BY built_at DESC LIMIT 1").fetchone()
+    print(f"  last build: {dict(last) if last else 'none yet'}")
+    broken = conn.execute("SELECT id, consecutive_failures FROM sources WHERE consecutive_failures >= ?",
+                          (int(cfg['health']['source_failure_alert_after']),)).fetchall()
+    if broken:
+        print(ui.warn("sources failing repeatedly: " + ", ".join(f"{b['id']} ({b['consecutive_failures']}x)" for b in broken)))
     conn.close()
     return 0
 
@@ -44,24 +60,274 @@ def cmd_status(_args: argparse.Namespace) -> int:
 def cmd_patches(args: argparse.Namespace) -> int:
     root = project_root()
     rows, info = patches_mod.collect(root)
-    level = patches_mod.current_level(root)
-    print(patches_mod.render_text(rows, level, info))
+    print(patches_mod.render_text(rows, patches_mod.current_level(root), info))
     if args.write:
         print(f"\nLedger written: {patches_mod.write_ledger(root)}")
     return 0
 
 
+# ---- setup wizard ------------------------------------------------------------------
+
+def _write_env(path: Path, updates: dict[str, str]) -> None:
+    """Update KEY=VALUE lines in place (keeping comments and other keys), created private (600)."""
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else [
+        "# AI Over Coffee secrets. Keep private; never commit.", ""]
+    done: set[str] = set()
+    out = []
+    for line in lines:
+        key = line.split("=", 1)[0].strip() if "=" in line and not line.lstrip().startswith("#") else None
+        if key in updates:
+            out.append(f"{key}={updates[key]}")
+            done.add(key)
+        else:
+            out.append(line)
+    for key, val in updates.items():
+        if key not in done:
+            out.append(f"{key}={val}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.parent == config_dir_env_path().parent:
+        os.chmod(path.parent, 0o700)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(out).rstrip("\n") + "\n")
+    os.chmod(path, 0o600)
+
+
+def cmd_setup(args: argparse.Namespace) -> int:
+    root = project_root()
+    path = env_file(root)
+    existing = parse_env_text(path.read_text(encoding="utf-8")) if path.exists() else {}
+    print(ui.banner("Let's set up your morning email"))
+    print("You'll need a Gmail address and an App Password (not your normal password).")
+    print(ui.dim("Turn on 2-Step Verification in your Google Account, then create an App Password there.\n"))
+
+    def ask(prompt: str, default: str = "") -> str:
+        shown = f" [{default}]" if default else ""
+        answer = input(f"{prompt}{shown}: ").strip()
+        return answer or default
+
+    recipient = args.recipient or ask("Where should the newspaper be delivered", existing.get("AOC_MAIL_TO", ""))
+    sender = args.user or ask("Gmail address to send from (can be the same one)", existing.get("AOC_SMTP_USER", recipient))
+    password = getpass.getpass("App Password (typing is hidden, Enter keeps the saved one): ").replace(" ", "").strip()
+    password = password or existing.get("AOC_SMTP_PASSWORD", "")
+    if not recipient or not sender or not password:
+        print(ui.bad("Recipient, sender and password are all needed. Nothing was saved."))
+        return 1
+
+    updates = {
+        "AOC_SMTP_HOST": existing.get("AOC_SMTP_HOST", "smtp.gmail.com"),
+        "AOC_SMTP_PORT": existing.get("AOC_SMTP_PORT", "587"),
+        "AOC_SMTP_USER": sender,
+        "AOC_SMTP_PASSWORD": password,
+        "AOC_MAIL_FROM": existing.get("AOC_MAIL_FROM", sender),
+        "AOC_MAIL_TO": recipient,
+    }
+    _write_env(path, updates)
+    print()
+    print(ui.ok(f"Saved to {path}"))
+    if path == config_dir_env_path():
+        print(ui.dim("  (Your project drive can't keep files private, so the password lives in your home folder instead.)"))
+    if env_file_is_private(root) is False:
+        print(ui.warn("This file is still readable by other users on this machine. Move it to a drive that supports permissions."))
+    print("\nNext:  scripts/aoc doctor --online     (checks everything)\n       scripts/aoc sample --send       (emails a test PDF)")
+    return 0
+
+
+# ---- doctor ------------------------------------------------------------------------
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    from .monitoring.doctor import run_doctor, summarize
+    root = project_root()
+    print(ui.banner("Checking the coffee machine"))
+    checks = run_doctor(root, online=args.online)
+    for c in checks:
+        mark = {"ok": ui.ok, "warn": ui.warn, "fail": ui.bad}[c.status]
+        print(mark(f"{c.name}: {c.detail}"))
+        if c.fix and c.status != "ok":
+            print(ui.dim(f"    fix: {c.fix}"))
+    ok, warn, fail = summarize(checks)
+    print()
+    if fail:
+        print(ui.bad(f"{fail} problem(s) to fix before the first edition."))
+        return 1
+    print(ui.ok("Ready to brew." + (f" ({warn} suggestion(s) above.)" if warn else "")))
+    return 0
+
+
+# ---- collect / build / send ----------------------------------------------------------
+
+def _collect(conn, cfg, root, only=None):
+    from .collectors.collect import collect_all, load_probe_feeds
+    print(ui.coffee_line())
+
+    def show(r):
+        if r.status == "ok":
+            line = ui.ok(f"{r.name:<26} {r.new:>3} new of {r.total:<3} {r.elapsed:4.1f}s")
+        elif r.status == "not_modified":
+            line = ui.ok(f"{r.name:<26} unchanged        {r.elapsed:4.1f}s")
+        elif r.status == "no_feed":
+            line = ui.dim(f"- {r.name:<26} no feed configured (run scripts/probe_sources.py)")
+        else:
+            line = ui.bad(f"{r.name:<26} {r.error}")
+        print(line)
+
+    summary = collect_all(conn, cfg, probe_feeds=load_probe_feeds(root), progress=show, only=only)
+    print(f"\n{ui.bold(str(summary.new_total))} new articles from {len(summary.results)} sources in {summary.elapsed:.1f}s"
+          + (f"; {len(summary.failed)} source(s) failed (they will be retried next run)" if summary.failed else ""))
+    return summary
+
+
+def cmd_collect(args: argparse.Namespace) -> int:
+    root, cfg, conn = _open_db()
+    only = set(args.only.split(",")) if args.only else None
+    _collect(conn, cfg, root, only)
+    conn.close()
+    return 0
+
+
+def _build_and_maybe_send(kind: str, args: argparse.Namespace, collect_first: bool = False) -> int:
+    from .delivery.deliver import deliver_edition
+    from .editorial.pipeline import BuildError, build_edition
+    root, cfg, conn = _open_db()
+    load_env(root)
+    if collect_first:
+        _collect(conn, cfg, root)
+        print()
+    print(ui.coffee_line())
+    try:
+        res = build_edition(conn, cfg, root, kind=kind, rebuild=getattr(args, "rebuild", False))
+    except BuildError as exc:
+        print(ui.bad(str(exc)))
+        conn.close()
+        return 1
+    for note in res.notes:
+        print(ui.dim("  " + note))
+    verb = "Reused" if res.reused else "Brewed"
+    print(ui.ok(f"{verb} {res.kind} edition: {res.pages} pages, {res.story_count} stories, {res.seconds:.2f}s"))
+    print(f"  {res.path}")
+    if res.kind == "real" and res.story_count == 0 and not res.reused:
+        print(ui.warn("No stories cleared the bar. Run  scripts/aoc collect  first (and check  scripts/aoc status)."))
+    if getattr(args, "open", False):
+        try:
+            subprocess.Popen(["xdg-open", str(res.path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            print(ui.warn("Could not open the PDF automatically."))
+    code = 0
+    if getattr(args, "send", False):
+        out = deliver_edition(conn, cfg, res.key, headlines=res.headlines, force=getattr(args, "force", False))
+        mark = {"sent": ui.ok, "skipped": ui.warn, "blocked": ui.warn, "failed": ui.bad}[out.status]
+        print(mark(out.message))
+        code = 0 if out.status in ("sent", "skipped") else 1
+        if out.status == "sent":
+            print(ui.cheer())
+    conn.close()
+    return code
+
+
+def cmd_edition(args): return _build_and_maybe_send("real", args)
+def cmd_preview(args): return _build_and_maybe_send("preview", args)
+def cmd_sample(args): return _build_and_maybe_send("sample", args)
+def cmd_brew(args): return _build_and_maybe_send("real", args, collect_first=True)
+
+
+def cmd_retry(_a: argparse.Namespace) -> int:
+    from .delivery.deliver import retry_unsent
+    root, cfg, conn = _open_db()
+    load_env(root)
+    results = retry_unsent(conn, cfg)
+    if not results:
+        print(ui.ok("Nothing waiting to be sent."))
+    for r in results:
+        print((ui.ok if r.status == "sent" else ui.warn if r.status in ("skipped", "blocked") else ui.bad)(f"{r.key}: {r.message}"))
+    conn.close()
+    return 0 if all(r.status in ("sent", "skipped") for r in results) else 1
+
+
+# ---- fun and checks ------------------------------------------------------------------
+
+def cmd_quiz(args: argparse.Namespace) -> int:
+    import random
+    from .learning.library import load_learning
+    learning = load_learning(project_root())
+    qs = random.sample(learning.quiz, min(args.n, len(learning.quiz)))
+    print(ui.banner("Coffee break quiz"))
+    score = 0
+    for i, item in enumerate(qs, 1):
+        print(ui.bold(f"{i}. {item['q']}"))
+        input("   Think, then press Enter to reveal... ")
+        print(f"   {ui.green('Answer:')} {item['a']}")
+        if input("   Did you get it? [y/N] ").strip().lower().startswith("y"):
+            score += 1
+        print()
+    verdicts = ["Time for a refill.", "Warming up nicely.", "Sharp as a fresh espresso.", "Flawless. Caffeine optional."]
+    ratio = score / max(1, len(qs))
+    verdict = verdicts[3] if score == len(qs) else verdicts[0] if ratio < 0.34 else verdicts[1] if ratio < 0.67 else verdicts[2]
+    print(ui.bold(f"Score: {score}/{len(qs)}") + "  " + verdict)
+    return 0
+
+
+def cmd_check_links(_a: argparse.Namespace) -> int:
+    from .collectors.feeds import user_agent
+    from .learning.library import load_learning
+    learning = load_learning(project_root())
+    urls = sorted({r.url for c in learning.concepts for r in c.resources})
+
+    def probe(url: str):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": user_agent()})
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                resp.read(512)
+                return url, resp.status, None
+        except Exception as exc:  # noqa: BLE001
+            return url, None, f"{type(exc).__name__}: {exc}"[:90]
+
+    print(ui.banner(f"Checking {len(urls)} learning links"))
+    bad = 0
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for url, status, err in pool.map(probe, urls):
+            if err:
+                bad += 1
+                print(ui.bad(f"{url}  {err}"))
+            else:
+                print(ui.ok(f"{url}  {status}"))
+    print(f"\n{len(urls) - bad} of {len(urls)} links work from this machine.")
+    return 1 if bad else 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="aoc", description="AI Over Coffee")
+    parser = argparse.ArgumentParser(prog="aoc", description="AI Over Coffee: the AI world, one morning at a time")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("init-db", help="create or migrate the database and sync sources").set_defaults(func=cmd_init_db)
-    sub.add_parser("status", help="show a short status summary").set_defaults(func=cmd_status)
-    p_patches = sub.add_parser("patches", help="show which patches are applied, committed and pushed")
-    p_patches.add_argument("--write", action="store_true", help="also write .patch-history/LEDGER.md")
-    p_patches.set_defaults(func=cmd_patches)
-    sub.add_parser("version", help="print version").set_defaults(
-        func=lambda _a: print(__version__) or 0
-    )
+
+    def add(name, help_, func, *flags):
+        p = sub.add_parser(name, help=help_)
+        for flag, kw in flags:
+            p.add_argument(flag, **kw)
+        p.set_defaults(func=func)
+        return p
+
+    send = ("--send", {"action": "store_true", "help": "email the PDF"})
+    opn = ("--open", {"action": "store_true", "help": "open the PDF when done"})
+    force = ("--force", {"action": "store_true", "help": "send even if already sent"})
+    rebuild = ("--rebuild", {"action": "store_true", "help": "rebuild today's edition"})
+    add("init-db", "create or migrate the database and sync sources", cmd_init_db)
+    add("status", "short status summary", cmd_status)
+    add("patches", "which patches are applied, committed and pushed", cmd_patches,
+        ("--write", {"action": "store_true", "help": "also write .patch-history/LEDGER.md"}))
+    add("setup", "interactive email setup", cmd_setup,
+        ("--recipient", {"help": "skip the question and use this recipient"}),
+        ("--user", {"help": "skip the question and use this sending address"}))
+    add("doctor", "check that everything is ready", cmd_doctor,
+        ("--online", {"action": "store_true", "help": "also test the mail server connection"}))
+    add("collect", "fetch new articles from every source", cmd_collect,
+        ("--only", {"help": "comma-separated source ids"}))
+    add("edition", "build today's real edition", cmd_edition, send, opn, rebuild, force)
+    add("preview", "build an edition from real news without using up the stories", cmd_preview, send, opn, force)
+    add("sample", "build an edition from made-up test data (no news needed)", cmd_sample, send, opn, force)
+    add("brew", "collect, build today's edition and optionally send it", cmd_brew, send, opn, rebuild, force)
+    add("retry", "send editions that were built but not delivered", cmd_retry)
+    add("quiz", "interactive coffee-break quiz", cmd_quiz, ("-n", {"type": int, "default": 3, "help": "questions"}))
+    add("check-links", "verify the learning links still load", cmd_check_links)
+    add("version", "print version", lambda _a: print(__version__) or 0)
     args = parser.parse_args(argv)
     return int(args.func(args))
 

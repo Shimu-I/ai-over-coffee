@@ -1,0 +1,93 @@
+"""Send a built edition once, record the outcome, and never send the same edition twice."""
+
+from __future__ import annotations
+
+import sqlite3
+import time
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+from ..db import utc_now_iso
+from .mailer import MailSettings, build_message, connect, send_email
+
+
+@dataclass
+class DeliverResult:
+    key: str
+    status: str   # sent | skipped | failed | blocked
+    message: str
+
+
+def _subject(cfg: dict[str, Any], key: str, kind: str) -> str:
+    prefix = cfg["email"]["subject_prefix"]
+    if kind == "sample":
+        return f"{prefix} - SAMPLE edition (test data)"
+    if kind == "preview":
+        return f"{prefix} - preview"
+    return f"{prefix} - {key}"
+
+
+def default_body(kind: str, headlines: list[str] | None = None) -> str:
+    lines = ["Good morning!", "", "Your edition is attached as a PDF.", ""]
+    if kind == "sample":
+        lines += ["This is a SAMPLE built from made-up test data, sent to check that the PDF and email work.", ""]
+    if headlines:
+        lines += ["On the front page today:"] + [f"  - {h}" for h in headlines[:5]] + [""]
+    lines += ["Scan the QR codes in the PDF to read the original sources.", "", "AI Over Coffee",
+              "The AI world, one morning at a time."]
+    return "\n".join(lines)
+
+
+def deliver_edition(
+    conn: sqlite3.Connection,
+    cfg: dict[str, Any],
+    key: str,
+    *,
+    settings: MailSettings | None = None,
+    force: bool = False,
+    headlines: list[str] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+    connect_fn=connect,
+) -> DeliverResult:
+    row = conn.execute("SELECT * FROM editions WHERE edition_date = ?", (key,)).fetchone()
+    if row is None or not row["pdf_path"] or not Path(row["pdf_path"]).is_file():
+        return DeliverResult(key, "failed", "The PDF for this edition is missing, so there is nothing to send.")
+    if row["status"] == "sent" and not force:
+        return DeliverResult(key, "skipped", f"Already sent on {row['sent_at']}. Nothing was sent again (use --force to resend).")
+    settings = settings or MailSettings.from_env()
+    missing = settings.missing()
+    if missing:
+        return DeliverResult(key, "blocked", "Email is not set up yet (missing: " + ", ".join(missing) + "). Run: scripts/aoc setup")
+
+    msg = build_message(settings, Path(row["pdf_path"]), _subject(cfg, key, row["kind"]),
+                        default_body(row["kind"], headlines))
+    retry_cfg = cfg["email"]
+    res = send_email(settings, msg, retries=int(retry_cfg["retries"]),
+                     delays=tuple(float(d) for d in retry_cfg["retry_delays_seconds"]),
+                     sleep=sleep, connect_fn=connect_fn)
+    stamp = utc_now_iso()
+    with conn:
+        conn.execute("INSERT INTO delivery_log(edition_date, attempted_at, ok, error) VALUES (?,?,?,?)",
+                     (key, stamp, 1 if res.ok else 0, res.error))
+        if res.ok:
+            conn.execute("UPDATE editions SET status='sent', sent_at=?, attempts=attempts+?, last_error=NULL "
+                         "WHERE edition_date=?", (stamp, res.attempts, key))
+        else:
+            conn.execute("UPDATE editions SET status='send_failed', attempts=attempts+?, last_error=? "
+                         "WHERE edition_date=?", (res.attempts, res.error, key))
+    if res.ok:
+        return DeliverResult(key, "sent", f"Sent to {', '.join(settings.recipients)} (attempt {res.attempts}).")
+    return DeliverResult(key, "failed", f"{res.error} The PDF is kept; run  scripts/aoc retry  to try again later.")
+
+
+def retry_unsent(conn: sqlite3.Connection, cfg: dict[str, Any], now: datetime | None = None, **kw) -> list[DeliverResult]:
+    """Send real editions that were built but never delivered (recent ones only)."""
+    now = now or datetime.now(timezone.utc)
+    days = int(cfg["email"]["retry_unsent_within_days"])
+    since = (now - timedelta(days=days)).replace(microsecond=0).isoformat()
+    rows = conn.execute(
+        "SELECT edition_date FROM editions WHERE kind='real' AND status IN ('built','send_failed') "
+        "AND built_at >= ? ORDER BY edition_date", (since,)).fetchall()
+    return [deliver_edition(conn, cfg, r["edition_date"], **kw) for r in rows]

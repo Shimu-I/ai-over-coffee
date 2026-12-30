@@ -3,8 +3,9 @@
 ```
 ai-over-coffee/
   config/            settings you may edit (patches never overwrite them)
-    config.yaml        schedule, paths, retention
+    config.yaml        schedule, paths, collection and edition settings (all optional)
     sources.yaml       the list of news sources
+    learning.yaml      concepts, study links, quiz, habits and puzzle words
   docs/              this documentation (numbered decisions and patch notes)
     decisions/
     patches/
@@ -26,6 +27,7 @@ ai-over-coffee/
   output/            generated PDFs                         - git-ignored
   .venv/             the project's Python environment       - git-ignored
   .env               secrets (email password)               - git-ignored
+                     (or ~/.config/ai-over-coffee/env when the project drive cannot keep files private)
   .patch-backups/    copies of files a patch replaced       - git-ignored
   .patch-history/    local journal of every apply.sh run    - git-ignored
   PATCH_LEVEL        the number of the last applied patch   (committed)

@@ -27,8 +27,15 @@ Everything here is numbered so the story reads in order.
 - [0006 The apply script cleans up and keeps a local journal](decisions/0006-apply-script-cleanup-and-journal.md)
 - [0007 The apply script finds the project, can delete, can push, and keeps a ledger](decisions/0007-applier-detects-project-deletes-and-keeps-a-ledger.md)
 - [0008 GitHub Actions runs the tests only](decisions/0008-github-actions-runs-tests-only.md)
+- [0009 The PDF is laid out with ReportLab](decisions/0009-pdf-with-reportlab.md)
+- [0010 Defaults live in code; config files only override](decisions/0010-defaults-in-code-config-overrides.md)
+- [0011 Email by SMTP, secrets kept private, never sent twice](decisions/0011-email-secrets-and-no-duplicates.md)
+- [0012 Every edition has three pages, ending in the daily brief](decisions/0012-three-pages-and-the-daily-brief.md)
+- [0013 Stories are quoted, not rewritten, and never repeated](decisions/0013-quote-dont-rewrite-and-never-repeat.md)
+- [0014 Collection is parallel and one bad source never stops it](decisions/0014-parallel-collection-failures-are-data.md)
 
 ## Patches
 
 - [001 Project skeleton, config, SQLite schema and source probe](patches/001-project-skeleton.md)
-- [002 Folder rules, docs folder and a smarter apply script](patches/002-structure-docs-applier.md)
+- [002 Folder rules, docs, ledger and a smarter apply script](patches/002-structure-docs-applier.md)
+- [003 First edition end to end: collect, rank, 3-page PDF, email](patches/003-first-edition-end-to-end.md)

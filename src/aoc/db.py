@@ -83,6 +83,18 @@ MIGRATIONS: list[str] = [
         error TEXT
     );
     """,
+    # ---- version 2: edition kinds, and where else an article was seen ----
+    """
+    ALTER TABLE editions ADD COLUMN kind TEXT NOT NULL DEFAULT 'real';
+    ALTER TABLE editions ADD COLUMN story_count INTEGER;
+
+    CREATE TABLE article_seen (
+        article_id INTEGER NOT NULL REFERENCES articles(id),
+        source_id TEXT NOT NULL REFERENCES sources(id),
+        seen_at TEXT NOT NULL,
+        PRIMARY KEY (article_id, source_id)
+    );
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

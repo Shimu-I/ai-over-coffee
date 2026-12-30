@@ -1,0 +1,250 @@
+# Learning content for the daily brief. Edit freely: add concepts, quiz questions,
+# habits or puzzle words. Patches never overwrite this file (a .new copy is saved
+# beside it when the shipped version changes).
+#
+# Resource links are real, well-known pages written from memory. Run
+#   scripts/aoc check-links
+# to confirm each one still loads from your machine.
+
+concepts:
+  - id: transformers
+    name: "Transformers and attention"
+    foundation: true
+    keywords: [transformer, transformers, attention, self-attention]
+    what: "A transformer is a neural network that reads all the words in a passage at once and uses 'attention' to decide which words matter most for understanding each other word."
+    interesting: "Replacing step-by-step reading with attention made training easy to run in parallel on GPUs, which is why almost every modern language model is built on it."
+    task: "Read the first half of The Illustrated Transformer and sketch the attention step."
+    resources:
+      - {title: "The Illustrated Transformer", url: "https://jalammar.github.io/illustrated-transformer/", kind: tutorial}
+      - {title: "Attention Is All You Need (original paper)", url: "https://arxiv.org/abs/1706.03762", kind: paper}
+
+  - id: tokens-context
+    name: "Tokens and context windows"
+    foundation: true
+    keywords: [token, tokens, tokenizer, tokenization, context window, long context, context length]
+    what: "Models do not read letters or whole words. They read tokens, small chunks of text, and can only consider a limited number of them, the context window, at one time."
+    interesting: "Token counts drive cost, speed and what a model can keep in mind in one conversation. Odd tokenization explains many famous quirks, such as trouble counting letters."
+    task: "Paste a sentence into a tokenizer demo and look at how it is split."
+    resources:
+      - {title: "Let's build the GPT Tokenizer (video)", url: "https://www.youtube.com/watch?v=zduSFxRajkE", kind: video}
+      - {title: "Hugging Face LLM Course", url: "https://huggingface.co/learn/llm-course", kind: course}
+
+  - id: reasoning-models
+    name: "Reasoning models and test-time compute"
+    keywords: [reasoning, chain-of-thought, chain of thought, thinking, test-time compute, inference-time, r1, o1, o3]
+    what: "Reasoning models spend extra computation while answering. They write out intermediate steps before the final reply instead of answering in one quick pass."
+    interesting: "It shows accuracy can be bought at answer time, not only at training time: you trade speed and cost for better results on hard problems."
+    task: "Read the abstract and Figure 1 of the chain-of-thought paper."
+    resources:
+      - {title: "Chain-of-Thought Prompting (paper)", url: "https://arxiv.org/abs/2201.11903", kind: paper}
+      - {title: "Scaling LLM Test-Time Compute Optimally (paper)", url: "https://arxiv.org/abs/2408.03314", kind: paper}
+      - {title: "DeepSeek-R1 (paper)", url: "https://arxiv.org/abs/2501.12948", kind: paper}
+
+  - id: rlhf
+    name: "Learning from human feedback (RLHF)"
+    foundation: true
+    keywords: [rlhf, human feedback, reward model, instruction tuning, instruction-tuned, alignment, preference]
+    what: "After pretraining, many models are tuned using human rankings of their answers. A reward model learns those preferences and the chatbot is trained to score well on it."
+    interesting: "This step is a large part of why chat models feel helpful and polite instead of just continuing text the way the internet would."
+    task: "Read 'Illustrating RLHF' and list its three training stages."
+    resources:
+      - {title: "Illustrating Reinforcement Learning from Human Feedback", url: "https://huggingface.co/blog/rlhf", kind: blog}
+      - {title: "Training language models to follow instructions (InstructGPT)", url: "https://arxiv.org/abs/2203.02155", kind: paper}
+
+  - id: dpo
+    name: "Direct preference optimization (DPO)"
+    keywords: [dpo, direct preference optimization, preference optimization, preference tuning]
+    what: "DPO teaches a model from pairs of better and worse answers directly, skipping the separate reward model and reinforcement-learning loop that RLHF needs."
+    interesting: "A simpler recipe is cheaper and more stable to run, which is why it is widely used for tuning open models."
+    task: "Skim the DPO paper's introduction and explain it in two sentences."
+    resources:
+      - {title: "Direct Preference Optimization (paper)", url: "https://arxiv.org/abs/2305.18290", kind: paper}
+
+  - id: mixture-of-experts
+    name: "Mixture of experts (MoE)"
+    keywords: [mixture of experts, mixture-of-experts, moe, sparse model, experts]
+    what: "A mixture-of-experts model has many specialist sub-networks and a router that sends each token to only a few of them, so only part of the model runs for each token."
+    interesting: "You get the capacity of a very large model at a fraction of the compute per token, at the cost of needing lots of memory to hold every expert."
+    task: "Read the Hugging Face MoE explainer up to the Switch Transformers section."
+    resources:
+      - {title: "Mixture of Experts Explained", url: "https://huggingface.co/blog/moe", kind: blog}
+      - {title: "Switch Transformers (paper)", url: "https://arxiv.org/abs/2101.03961", kind: paper}
+
+  - id: quantization
+    name: "Quantization"
+    foundation: true
+    keywords: [quantization, quantized, quantised, 4-bit, 8-bit, int8, int4, gguf, gptq, awq]
+    what: "Quantization stores a model's numbers with fewer bits, for example 4 instead of 16. The file shrinks and the model runs faster, with a small loss in quality."
+    interesting: "It is the reason large models can run on a laptop. The craft is knowing which parts can be squeezed without hurting the answers."
+    task: "Work out the memory a 7-billion-parameter model needs at 16-bit versus 4-bit."
+    resources:
+      - {title: "Making LLMs smaller with bitsandbytes", url: "https://huggingface.co/blog/hf-bitsandbytes-integration", kind: blog}
+      - {title: "GPTQ (paper)", url: "https://arxiv.org/abs/2210.17323", kind: paper}
+
+  - id: fine-tuning-lora
+    name: "Fine-tuning and LoRA"
+    foundation: true
+    keywords: [fine-tuning, fine-tune, fine-tuned, finetune, lora, qlora, peft, adapter]
+    what: "Fine-tuning continues training a pretrained model on your own smaller dataset. LoRA does it by training small add-on matrices instead of changing every weight."
+    interesting: "LoRA makes customising big models affordable, and the small adapters are easy to store and swap."
+    task: "Skim the LoRA paper's method section and note how few parameters get trained."
+    resources:
+      - {title: "LoRA: Low-Rank Adaptation (paper)", url: "https://arxiv.org/abs/2106.09685", kind: paper}
+      - {title: "Hugging Face PEFT documentation", url: "https://huggingface.co/docs/peft", kind: docs}
+
+  - id: rag
+    name: "Retrieval-augmented generation (RAG)"
+    foundation: true
+    keywords: [rag, retrieval-augmented, retrieval augmented, retrieval, vector database, grounding, knowledge base]
+    what: "RAG looks up relevant documents first and gives them to the model along with your question, so answers can be grounded in real sources."
+    interesting: "It lets a model use fresh or private information without retraining, and makes it possible to show where an answer came from."
+    task: "Sketch the RAG pipeline: question, search, context, answer."
+    resources:
+      - {title: "Retrieval-Augmented Generation (paper)", url: "https://arxiv.org/abs/2005.11401", kind: paper}
+
+  - id: embeddings
+    name: "Embeddings and semantic search"
+    foundation: true
+    keywords: [embedding, embeddings, semantic search, vector search, sentence-bert, similarity]
+    what: "An embedding turns text, an image or a sound into a list of numbers so that things with similar meaning end up close together."
+    interesting: "Searching by meaning instead of exact words, recommendations and RAG all rest on this one idea."
+    task: "Compare two sentences with an embedding model and look at their similarity score."
+    resources:
+      - {title: "Sentence-BERT (paper)", url: "https://arxiv.org/abs/1908.10084", kind: paper}
+
+  - id: scaling-laws
+    name: "Scaling laws"
+    foundation: true
+    keywords: [scaling law, scaling laws, compute-optimal, chinchilla, pretraining, pre-training, parameters, trillion tokens]
+    what: "Scaling laws are measured patterns: as you add parameters, data and compute, a model's error falls smoothly and predictably."
+    interesting: "They let labs forecast a big training run from small experiments. The Chinchilla result showed many models had been trained on too little data for their size."
+    task: "Read the Chinchilla abstract and note its main claim."
+    resources:
+      - {title: "Scaling Laws for Neural Language Models (paper)", url: "https://arxiv.org/abs/2001.08361", kind: paper}
+      - {title: "Training Compute-Optimal Large Language Models (paper)", url: "https://arxiv.org/abs/2203.15556", kind: paper}
+
+  - id: diffusion
+    name: "Diffusion models"
+    keywords: [diffusion, text-to-image, image generation, video generation, sora, veo, imagen, stable diffusion]
+    what: "A diffusion model learns to remove noise step by step. Start from pure noise, repeat the clean-up, and an image or a video appears."
+    interesting: "Generating by gradual refinement instead of in one shot made image and video models stable to train and strikingly detailed."
+    task: "Work through the first lesson of the Hugging Face diffusion course."
+    resources:
+      - {title: "Denoising Diffusion Probabilistic Models (paper)", url: "https://arxiv.org/abs/2006.11239", kind: paper}
+      - {title: "Hugging Face Diffusion Models Course", url: "https://huggingface.co/learn/diffusion-course", kind: course}
+
+  - id: agents
+    name: "AI agents and tool use"
+    keywords: [agent, agents, agentic, tool use, function calling, mcp, computer use]
+    what: "An AI agent is a model in a loop. It decides on an action, uses a tool such as search or code, looks at the result, and repeats until the task is done."
+    interesting: "Most of the engineering is not the model but the loop: tool design, error handling, and knowing when to stop or ask a human."
+    task: "Read 'Building effective agents' and note how a workflow differs from an agent."
+    resources:
+      - {title: "Building effective agents", url: "https://www.anthropic.com/engineering/building-effective-agents", kind: article}
+      - {title: "ReAct: Reasoning and Acting (paper)", url: "https://arxiv.org/abs/2210.03629", kind: paper}
+
+  - id: evals
+    name: "Evaluations and benchmarks"
+    foundation: true
+    keywords: [benchmark, benchmarks, eval, evals, evaluation, leaderboard, mmlu, contamination, swe-bench]
+    what: "An evaluation is a fixed set of tasks used to score models. Benchmarks let you compare models, but only if the test is hard, fair and not already in the training data."
+    interesting: "Headline numbers can mislead: tests leak into training data and models can be tuned to the test. Good practitioners build their own evals."
+    task: "Pick one benchmark from today's news and find what it actually measures."
+    resources:
+      - {title: "Holistic Evaluation of Language Models (HELM, paper)", url: "https://arxiv.org/abs/2211.09110", kind: paper}
+
+  - id: inference-efficiency
+    name: "Inference and efficiency"
+    foundation: true
+    keywords: [inference, latency, throughput, kv cache, speculative decoding, flashattention, serving, tokens per second]
+    what: "Inference is running a trained model. Techniques like caching past work (the KV cache) and faster attention kernels decide how quickly and cheaply it answers."
+    interesting: "Training happens once but inference happens billions of times, so small efficiency wins are worth enormous amounts of money."
+    task: "Read the KV cache section of 'Optimizing your LLM in production'."
+    resources:
+      - {title: "Optimizing your LLM in production", url: "https://huggingface.co/blog/optimize-llm", kind: blog}
+      - {title: "FlashAttention (paper)", url: "https://arxiv.org/abs/2205.14135", kind: paper}
+
+  - id: safety
+    name: "AI safety and alignment"
+    keywords: [safety, alignment, red team, red-teaming, jailbreak, constitutional, interpretability, guardrails, misuse]
+    what: "AI safety work tries to make models behave as intended and resist misuse: testing them adversarially, training them on written principles, and studying what happens inside them."
+    interesting: "Methods such as Constitutional AI replace some human labelling with the model critiquing itself against written rules."
+    task: "Read the Constitutional AI abstract and note what replaces human labels."
+    resources:
+      - {title: "Constitutional AI (paper)", url: "https://arxiv.org/abs/2212.08073", kind: paper}
+
+  - id: open-weights
+    name: "Open-weights models"
+    keywords: [open-weight, open weights, open-source model, open source model, llama, license, licence, gemma]
+    what: "Open-weights models publish their trained parameters so anyone can run and adapt them. 'Open source' can mean more, such as sharing code and data, so read the licence."
+    interesting: "Open weights let researchers inspect models and let you run them privately, but licences differ on what commercial use they allow."
+    task: "Find the licence of one open model from today's news and read its restrictions."
+    resources:
+      - {title: "Mistral 7B (paper)", url: "https://arxiv.org/abs/2310.06825", kind: paper}
+      - {title: "Llama 2 (paper)", url: "https://arxiv.org/abs/2307.09288", kind: paper}
+
+  - id: multimodal
+    name: "Multimodal models"
+    keywords: [multimodal, vision-language, vision language, image understanding, clip, audio model, speech]
+    what: "A multimodal model handles more than text, such as images, audio or video, by mapping each into a shared representation the model can reason over."
+    interesting: "CLIP showed that training on image and caption pairs lets a model connect pictures and words without hand-made labels."
+    task: "Read the CLIP abstract and explain how it learns from captions."
+    resources:
+      - {title: "Learning Transferable Visual Models From Natural Language Supervision (CLIP)", url: "https://arxiv.org/abs/2103.00020", kind: paper}
+
+  - id: data-quality
+    name: "Data quality and synthetic data"
+    keywords: [synthetic data, data quality, dataset, curated data, distillation, distilled]
+    what: "Model quality depends heavily on data. Teams filter web text, write or generate synthetic examples, and sometimes distil a big model into a smaller one."
+    interesting: "The phi-1 work argued that a small amount of textbook-quality data can beat much more ordinary web text for some skills."
+    task: "Read the abstract of 'Textbooks Are All You Need' and note what 'quality' meant."
+    resources:
+      - {title: "Textbooks Are All You Need (paper)", url: "https://arxiv.org/abs/2306.11644", kind: paper}
+
+  - id: hallucination
+    name: "Hallucination and factuality"
+    foundation: true
+    keywords: [hallucination, hallucinations, factuality, grounded, misinformation]
+    what: "A hallucination is fluent output that is false or unsupported. Models predict plausible text, not verified facts, so they can state wrong things confidently."
+    interesting: "Retrieval, citations and careful evaluation reduce hallucinations but do not remove them, so checking sources stays your job."
+    task: "Ask a chatbot something obscure, then verify each claim at a primary source."
+    resources:
+      - {title: "Survey of Hallucination in Natural Language Generation", url: "https://arxiv.org/abs/2202.03629", kind: paper}
+
+quiz:
+  - {q: "What does GPT stand for?", a: "Generative Pre-trained Transformer."}
+  - {q: "In a language model, what is a token?", a: "A small chunk of text the model reads and writes. It is often a word piece, not a whole word."}
+  - {q: "What is overfitting?", a: "When a model memorises its training data and does poorly on new data."}
+  - {q: "What does RAG stand for, and what does it do?", a: "Retrieval-Augmented Generation: it looks up documents first and gives them to the model."}
+  - {q: "What is a context window?", a: "The maximum amount of text, counted in tokens, a model can consider at once."}
+  - {q: "What does quantization do?", a: "Stores a model's numbers with fewer bits, so it is smaller and faster to run."}
+  - {q: "What is inference?", a: "Running an already-trained model to get outputs, as opposed to training it."}
+  - {q: "What is an embedding?", a: "A list of numbers representing meaning, so similar things sit close together."}
+  - {q: "In a mixture-of-experts model, what does the router do?", a: "Sends each token to a few specialist sub-networks, so only part of the model runs."}
+  - {q: "What is a hallucination in an AI answer?", a: "A fluent statement that is false or unsupported by any source."}
+  - {q: "What does fine-tuning mean?", a: "Continuing to train a pretrained model on a smaller, specialised dataset."}
+  - {q: "What does a higher sampling temperature do?", a: "Makes the model's word choices more random and varied; lower is more predictable."}
+
+habits:
+  - "Explain today's top story to a friend, or a rubber duck, in two sentences."
+  - "Write down one question today's news leaves unanswered."
+  - "Try one AI tool you have not used this week and test one new thing."
+  - "Skim the documentation of one library you already use."
+  - "Read one page of a paper's method section, ignoring the maths you do not know yet."
+  - "Note one claim from today's news you would want evidence for."
+  - "Change one parameter in a small experiment and watch what happens."
+  - "Turn something you learned yesterday into a flashcard."
+  - "Unfollow one noisy account; keep sources that link to originals."
+  - "Write down one thing you will finish this week."
+  - "Spend ten minutes reading someone else's code."
+  - "Look up one term from today's brief that you only half understand."
+  - "Take a five-minute walk and think about one idea from today."
+  - "Summarise one concept from today in a single sentence."
+  - "Check one number in today's news against its original source."
+  - "Save one resource from the study list to your reading list."
+
+puzzle_words: [TOKEN, MODEL, AGENT, ATTENTION, EMBEDDING, INFERENCE, REASONING, DIFFUSION, BENCHMARK,
+  QUANTIZE, GRADIENT, NEURON, LAYER, WEIGHTS, PROMPT, CONTEXT, VECTOR, TENSOR, EPOCH, BATCH, TRAIN,
+  TUNING, ADAPTER, ROUTER, EXPERT, SPARSE, DENSE, ALIGN, REWARD, POLICY, LATENCY, KERNEL, CACHE,
+  SAMPLING, DECODER, ENCODER, VISION, SPEECH, DATASET, CORPUS, SYNTHETIC, RETRIEVAL, GROUNDED, SAFETY,
+  ACCURACY, PRECISION, RECALL, OVERFIT, SCALING, COMPUTE, CLUSTER, OPEN, LORA, SEARCH, TEXT, IMAGE]
