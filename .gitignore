@@ -13,3 +13,9 @@ logs/*
 !logs/.gitkeep
 output/*
 !output/.gitkeep
+
+# patch installers (already applied; keep local)
+aoc-patch-*/
+aoc-patch-*.zip
+.patch-history/
+config/*.new
