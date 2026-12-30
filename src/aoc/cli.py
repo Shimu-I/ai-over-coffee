@@ -271,6 +271,36 @@ def cmd_daily(args: argparse.Namespace) -> int: return _run_job("daily", send=no
 def cmd_tick(_a: argparse.Namespace) -> int: return _run_job("tick")
 
 
+def cmd_report(args: argparse.Namespace) -> int:
+    from datetime import datetime, timedelta
+
+    from .delivery.reports import send_report
+    from .delivery.template import report_text
+    from .editorial.pipeline import get_tz
+    from .notebook import Notebook, NotebookError, make_report
+    root = project_root()
+    cfg = load_config(root)
+    load_env(root)
+    nb = Notebook.load(root)
+    if not nb.ready:
+        print(ui.warn("The reading notebook is not switched on here (it needs site/config.json and AOC_NOTES_KEY)."))
+        return 1
+    today = datetime.now(get_tz(cfg)).date()
+    first = today.replace(day=1) if args.month else today - timedelta(days=6)
+    try:
+        r = make_report("month" if args.month else "week", first, today,
+                        nb.call("nb_range", d1=first.isoformat(), d2=today.isoformat()))
+    except NotebookError as exc:
+        print(ui.bad(f"The notebook did not answer ({exc})."))
+        return 1
+    print(report_text(r))
+    if args.send:
+        error = send_report(cfg, nb, r)
+        print(ui.bad(f"Not sent: {error}") if error else ui.ok("Sent."))
+        return 1 if error else 0
+    return 0
+
+
 def cmd_sync(_a: argparse.Namespace) -> int:
     from .cloud import sync
     root = project_root()
@@ -417,6 +447,8 @@ def main(argv: list[str] | None = None) -> int:
     add("daily", "collect, build and email today's edition (what the morning timer runs)", cmd_daily,
         ("--no-send", {"action": "store_true", "help": "build only, do not email"}))
     add("sync", "download editions built in the cloud to this machine", cmd_sync)
+    add("report", "how your reading went: the last 7 days, or this month", cmd_report, send,
+        ("--month", {"action": "store_true", "help": "this month so far"}))
     add("tick", "hourly upkeep: collect, send anything unsent, catch up a missed edition", cmd_tick)
     add("health", "check that everything is healthy", cmd_health,
         ("--notify", {"action": "store_true", "help": "email an alert if something needs attention (once a day)"}))

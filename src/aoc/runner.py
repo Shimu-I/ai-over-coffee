@@ -9,6 +9,7 @@ Exit codes, used by systemd:
 from __future__ import annotations
 
 import fcntl
+import json
 import logging
 import sqlite3
 from contextlib import contextmanager
@@ -19,8 +20,10 @@ from typing import Any, Iterator
 
 from .collectors.collect import CollectSummary, collect_all, load_probe_feeds
 from .delivery.deliver import DeliverResult, deliver_edition, retry_unsent
+from .delivery.reports import send_due_reports
 from .editorial.pipeline import BuildError, build_edition, get_tz
 from .maintenance import housekeeping
+from .notebook import Notebook, NotebookError
 
 log = logging.getLogger("aoc.runner")
 
@@ -92,6 +95,22 @@ def _send(conn, cfg, key: str, headlines: list[str], report: RunReport, **kw) ->
     return NEEDS_HUMAN if out.permanent else TEMPORARY
 
 
+def _publish(conn, root: Path, key: str, report: RunReport) -> None:
+    """Put the edition in the reading notebook, if there is one."""
+    nb = Notebook.load(root)
+    if not nb.ready:
+        return
+    row = conn.execute("SELECT digest FROM editions WHERE edition_date = ?", (key,)).fetchone()
+    items = json.loads(row["digest"] or "{}").get("items") if row else None
+    if not items:
+        return
+    try:
+        nb.call("nb_publish", d=key, items=items)
+        report.say(f"notebook: {len(items)} items added for {key}")
+    except NotebookError as exc:
+        report.say(f"notebook not updated ({exc}); the paper itself is not affected", logging.WARNING)
+
+
 def run_daily(conn: sqlite3.Connection, cfg: dict[str, Any], root: Path, now: datetime | None = None,
               send: bool = True, **deliver_kw) -> RunReport:
     report = RunReport()
@@ -115,12 +134,19 @@ def run_daily(conn: sqlite3.Connection, cfg: dict[str, Any], root: Path, now: da
     for note in built.notes:
         report.say("  " + note)
 
+    _publish(conn, root, built.key, report)
     code = _send(conn, cfg, built.key, built.headlines, report, **deliver_kw) if send else OK
     if not send:
         report.say("not emailed (--no-send)")
     for r in retry_unsent(conn, cfg, now=now, **deliver_kw) if send else []:
         if r.key != built.key:
             report.say(f"earlier edition {r.key}: {r.message}", logging.INFO if r.status in ("sent", "skipped") else logging.WARNING)
+    if send:
+        try:
+            for line in send_due_reports(conn, cfg, root, now.astimezone(get_tz(cfg)).date()):
+                report.say(line)
+        except Exception as exc:  # noqa: BLE001 - a report must never fail the paper
+            report.say(f"reading report skipped: {type(exc).__name__}", logging.WARNING)
     try:
         report.say("housekeeping: " + housekeeping(conn, cfg, root, now).summary())
     except Exception as exc:  # noqa: BLE001 - tidying must never fail the job

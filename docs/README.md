@@ -5,6 +5,7 @@ Everything here is numbered so the story reads in order.
 | Folder / file | What it holds |
 |---|---|
 | [STRUCTURE.md](STRUCTURE.md) | The folder layout and the rules for where things go |
+| [REPRODUCTION.md](REPRODUCTION.md) | How to run your own copy, step by step |
 | [decisions/](decisions/) | One short file per decision we took, numbered `NNNN-slug.md` |
 | [patches/](patches/) | One file per patch, numbered `NNN-slug.md`: what changed, how it was tested |
 | [features.md](features.md) | What the paper does today, and how to check the schedule yourself |
@@ -41,6 +42,8 @@ Everything here is numbered so the story reads in order.
 - [0017 Health checks, quiet alerts and an honest promise about coverage](decisions/0017-health-checks-alerts-and-honest-coverage.md)
 - [0018 Every edition has exactly five pages, no games, and ends with questions](decisions/0018-five-pages-no-games.md)
 - [0019 GitHub Actions builds the paper daily, checks changes and publishes releases](decisions/0019-cloud-builds-and-releases.md)
+- [0020 Worldwide sources, balanced subjects, and one story per event](decisions/0020-worldwide-sources-and-balance.md)
+- [0021 A private reading notebook, with weekly and monthly reports](decisions/0021-reading-notebook-and-reports.md)
 
 ## Patches
 

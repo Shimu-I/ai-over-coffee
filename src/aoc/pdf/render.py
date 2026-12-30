@@ -130,34 +130,40 @@ class Renderer:
 
     def grid(self, variants: Sequence[Sequence[Build]], top: float, bottom: float, *, cols: int = 2, hi: float = 1.3,
              side: float = 0, max_row: float = 1e9, then: Callable[[int, float, float, float, float], None] | None = None) -> float:
-        """Equal cells in rows, one shared type size, hairlines between rows. `side` keeps room at the
+        """Cells in rows as tall as their text needs, one shared type size, hairlines between rows. `side` keeps room at the
         right of each cell; `then` runs for every cell (to add its link). `variants` run from fullest to shortest: the
         first that fits at a comfortable size is used. Returns the bottom edge."""
         count = len(variants[0])
         rows = math.ceil(count / cols)
         cw = (CW - GAP * (cols - 1)) / cols
-        rh = min((top - bottom) / rows, max_row)
+        room = min(top - bottom, max_row * rows)
         # a last cell with no neighbour takes the full width
         widths = [CW if i == count - 1 and i % cols == 0 else cw for i in range(count)]
-        s, builds = 1.0, variants[-1]
-        for n, builds in enumerate(variants):
-            final = n == len(variants) - 1
-            try:
-                s = self.scale_for([(b, w - side) for b, w in zip(builds, widths)], rh - 22, hi, 0.76 if final else 0.92)
-                break
-            except LayoutError:
-                if final:
-                    raise
-        for i, (b, w) in enumerate(zip(builds, widths)):
-            r, k = divmod(i, cols)
-            x, y = M + k * (cw + GAP), top - r * rh
-            self.hair(x, y, w)
-            self.put(b(s), x, y - 11, w - side)
-            if then:
-                then(i, x, y - 11, w, rh)
-        return top - rows * rh
 
-    # ---- marks -----------------------------------------------------------------
+        def heights(builds: Sequence[Build], s: float) -> list[float]:
+            cells = [measure(b(s), w - side) + 24 for b, w in zip(builds, widths)]
+            return [max(cells[r * cols:(r + 1) * cols]) for r in range(rows)]
+        for n, builds in enumerate(variants):
+            s, low = hi, 0.76 if n == len(variants) - 1 else 0.92
+            while sum(tall := heights(builds, s)) > room and s >= low:
+                s -= 0.02
+            if s >= low:
+                break
+        else:
+            raise LayoutError("the stories do not fit")
+        spare = (room - sum(tall)) / rows
+        y = top
+        for r in range(rows):
+            rh = tall[r] + spare
+            for i in range(r * cols, min(count, (r + 1) * cols)):
+                x = M + (i % cols) * (cw + GAP)
+                self.hair(x, y, widths[i])
+                self.put(builds[i](s), x, y - 11, widths[i] - side)
+                if then:
+                    then(i, x, y - 11, widths[i], rh)
+            y -= rh
+        return y
+
     def hair(self, x: float, y: float, w: float, color: Color = RULE, t: float = 0.7) -> None:
         self.c.setStrokeColor(color)
         self.c.setLineWidth(t)
@@ -389,7 +395,7 @@ class Renderer:
             def tap(i: int, x: float, y: float, cw: float, rh: float) -> None:
                 self.link(ed.also[i].url, x, y - rh + 14, cw, rh - 14)
 
-            y = self.grid([[self.story(s, 14.5, 10.4, chars=n, url=True) for s in ed.also] for n in (240, 140, 0)], top, FOOT + strip + 6, then=tap, hi=1.4, max_row=200)
+            y = self.grid([[self.story(s, 12.8, 10, chars=n, url=True) for s in ed.also] for n in (240, 160, 110, 0)], top, FOOT + strip + 6, then=tap, hi=1.5, max_row=200)
         else:
             y = self.quiet_note("No other stories cleared the bar today. Better a short page than a padded one.", top)
         self.sources(min(y - 14, FOOT + 360), FOOT + 4)     # spare room goes to the chart
@@ -505,6 +511,10 @@ class Renderer:
     def page5(self) -> None:
         ed, c = self.ed, self.c
         top = self.open_page("Think it over", "Brainstorm on what you just read. There are no right answers, so write badly and quickly.")
+        if self.notebook_url:
+            text = "Answer online, saved as you type"
+            self.button(W - M - stringWidth(text, self.f.sans_bold, 9.5) - 26, H - 80, text, self.notebook_url, TEAL, WHITE)
+        form = c.acroForm
         todo_h = 226.0
         qs = ed.questions
 
@@ -532,8 +542,9 @@ class Renderer:
             self.hair(x, y, cw, INK, 1)
             self.label(x, y - 25, str(i + 1), 21, CREMA, self.f.serif_bold)
             self.put(ask(q)(s), x + 26, y - 9, cw - 26)
-            for j in range(lines):
-                self.hair(x, y - rh + 17 + j * 17, cw, RULE, 0.6)
+            form.textfield(name=f"answer{i + 1}", tooltip=q.text, x=x, y=y - rh + 12, width=cw, height=lines * 17,
+                           fontName="Helvetica", fontSize=10, fieldFlags="multiline", maxlen=4000, borderWidth=0.6,
+                           borderColor=RULE, fillColor=WHITE, textColor=INK, forceBorder=True)
 
         y0 = FOOT + todo_h - 24
         self.box(M - 14, FOOT - 4, CW + 28, todo_h - 4, MILK, 10)
@@ -547,10 +558,8 @@ class Renderer:
         for i, b in enumerate(cells):
             k, r = divmod(i, 5)
             x, y = M + k * (cw + GAP), ty - r * trh
-            c.setStrokeColor(ESPRESSO)
-            c.setLineWidth(1)
-            c.setFillColor(WHITE)
-            c.roundRect(x, y - 12, 10.5, 10.5, 2, stroke=1, fill=1)
+            form.checkbox(name=f"todo{i + 1}", tooltip=items[i], x=x, y=y - 13, size=12, buttonStyle="check", borderWidth=1,
+                          borderColor=ESPRESSO, fillColor=WHITE, textColor=TEAL, forceBorder=True)
             self.put(b(s), x + 20, y - 0.5, cw - 20)
         self.footer(5)
 
@@ -559,10 +568,11 @@ def hexa(color: Color) -> str:
     return "#" + color.hexval()[2:]
 
 
-def build_pdf(ed: Edition, path: Path, fonts: FontSet, tz: tzinfo) -> int:
+def build_pdf(ed: Edition, path: Path, fonts: FontSet, tz: tzinfo, notebook_url: str = "") -> int:
     """Write the PDF and return its page count (always PAGES; LayoutError if the text cannot fit)."""
     c = Canvas(str(path), pagesize=A4)
     r = Renderer(ed, fonts, tz, c)
+    r.notebook_url = notebook_url
     c.setTitle(f"{ed.publication} - {r.date_label()}")
     c.setAuthor(ed.publication)
     c.setSubject("Daily AI and machine learning briefing")

@@ -16,7 +16,7 @@ POSITIVE = [
     (r"\b(computer vision|vision[- ]language|image (?:generation|recognition|segmentation)|video (?:generation|understanding)|object detection|3d reconstruction)\b", 0.6, "vision"),
     (r"\b(model|llm|reasoning|agents?|multimodal|benchmark|state[- ]of[- ]the[- ]art|sota|foundation model)\b", 0.6, "model/capability"),
     (r"\b(acquir(?:e|es|ed|ition)|partnership|funding|raises?|invest(?:s|ed|ment)?|billion)\b", 0.8, "business"),
-    (r"\b(regulation|regulator|policy|safety|alignment|ai act|executive order|lawsuit|copyright|ban(?:s|ned)?)\b", 0.9, "policy/safety"),
+    (r"\b(regulation|regulator|policy|safety|alignment|ai act|executive order|lawsuit|copyright|ban(?:s|ned)?|(?:cyber)?security|breach|hack(?:ers?|ed)|stolen|theft)\b", 0.9, "policy/safety"),
     (r"\b(chips?|gpus?|tpus?|data ?cent(?:er|re)s?|inference|training cluster|supercomputer|compute)\b", 0.6, "compute"),
     (r"\b(paper|research|study|dataset|architecture|scaling)\b", 0.4, "research"),
 ]

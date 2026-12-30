@@ -99,6 +99,13 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE editions ADD COLUMN digest TEXT;
     """,
+    # ---- version 4: which weekly and monthly reading reports were sent ----
+    """
+    CREATE TABLE reports (
+        period TEXT PRIMARY KEY,      -- week-2026-12-21 (its Monday) or month-2026-12
+        sent_at TEXT NOT NULL
+    );
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

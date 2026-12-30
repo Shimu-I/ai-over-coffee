@@ -10,7 +10,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from ..config import project_root
 from ..db import utc_now_iso
+from ..notebook import Notebook
 from .mailer import MailSettings, build_message, connect, send_email
 from .template import html_body
 
@@ -71,7 +73,9 @@ def deliver_edition(
     html = None
     if digest:
         headlines = [f"{h['title']}\n    {h['url']}" for h in digest["headlines"]] or headlines
-        html = html_body(digest, row["kind"], cfg["publication"]["name"], cfg["publication"]["tagline"])
+        notebook = Notebook.load(project_root())
+        link = notebook.link(key, private=True) if notebook.ready and row["kind"] == "real" else ""
+        html = html_body(digest, row["kind"], cfg["publication"]["name"], cfg["publication"]["tagline"], link)
     question = ((digest or {}).get("question") or {}).get("text", "")
     msg = build_message(settings, Path(row["pdf_path"]), _subject(cfg, key, row["kind"]),
                         default_body(row["kind"], headlines, question), html)

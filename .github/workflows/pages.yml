@@ -1,0 +1,35 @@
+# Publishes the reading notebook (site/) with GitHub Pages. The page itself holds no news, answers or keys:
+# it is an empty shell that opens your notebook only with the private key from your morning email.
+# Runs only when the repository variable NOTEBOOK is "on" and Pages is set to "GitHub Actions".
+name: Notebook page
+
+on:
+  push:
+    branches: [master, main]
+    paths: ["site/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: vars.NOTEBOOK == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from ..config import output_dir
 from ..db import utc_now_iso
 from ..learning import library as lib
+from ..notebook import Notebook, edition_items
 from ..pdf.fonts import get_fonts
 from ..pdf.render import PAGES, build_pdf
 from . import fixtures
@@ -68,12 +69,13 @@ def validate_pdf(path: Path, pages: int = PAGES, publication: str = "") -> list[
 
 
 def digest(ed: Edition) -> dict[str, Any]:
-    """The part of an edition the email needs."""
+    """The part of an edition the email and the reading notebook need."""
     return {
         "date": ed.day.strftime("%A, %d %B %Y"), "issue": ed.issue_no,
         "headlines": [{"title": s.title, "source": s.source, "url": s.url, "summary": s.summary} for s in ed.headlines],
         "concept": {"name": ed.concept.name, "what": ed.concept.what},
         "question": {"text": ed.questions[0].text, "about": ed.questions[0].about} if ed.questions else None,
+        "items": edition_items(ed),
         "counts": {"also": len(ed.also), "research": len(ed.research), "questions": len(ed.questions)},
     }
 
@@ -129,6 +131,7 @@ def build_edition(
         sel = fixtures.sample_selection(now) if kind == "sample" else select_stories(conn, cfg, now)
         learning = learning or lib.load_learning(root)
         fonts = get_fonts(root)
+        notebook_url = Notebook.load(root).link(key) if kind == "real" else ""
 
         tmp = out_path.with_suffix(".building.pdf")
         edition: Edition | None = None
@@ -137,7 +140,7 @@ def build_edition(
         for step, limits in enumerate(LIMIT_STEPS):
             candidate = compose_edition(sel, learning, cfg, day, issue_no, kind, limits)
             try:
-                pages = build_pdf(candidate, tmp, fonts, tz)
+                pages = build_pdf(candidate, tmp, fonts, tz, notebook_url)
             except Exception as exc:  # noqa: BLE001 - layout overflow: try again with less
                 notes.append(f"layout attempt {step + 1} failed ({type(exc).__name__}); using fewer stories")
                 continue

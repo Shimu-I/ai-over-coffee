@@ -7,7 +7,7 @@ ai-over-coffee/
     sources.yaml       the list of news sources
     learning.yaml      concepts, study links, habits and brainstorming questions
   docs/              this documentation: numbered decisions and patch notes,
-                     plus living features.md, ideas.md and roadmap.md
+                     REPRODUCTION.md, plus living features.md, ideas.md and roadmap.md
     decisions/
     patches/
   src/aoc/           the application, one subpackage per pipeline stage
@@ -17,9 +17,11 @@ ai-over-coffee/
     editorial/         choose stories, write the edition
     learning/          concepts, study list, to-do list, questions
     pdf/               fonts, page layout
-    delivery/          email
+    delivery/          email, reading reports
     monitoring/        health checks, doctor
-  .github/workflows/  tests, the daily cloud edition and releases
+  .github/workflows/  tests, the daily cloud edition, the notebook page and releases
+  site/              the reading notebook's web page (GitHub Pages)
+  notebook/          its database (Supabase): tables and access rules
   scripts/           small command-line tools (aoc, probe_sources.py)
   tests/             unit tests (stdlib unittest)
   assets/            reserved for fonts and images we ship

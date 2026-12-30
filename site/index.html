@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2a1712">
+<title>AI Over Coffee: my notebook</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="brand">AI Over Coffee</p>
+    <h1 id="title">My notebook</h1>
+    <nav id="nav" hidden>
+      <button id="older" type="button">Older</button>
+      <select id="day" aria-label="Edition"></select>
+      <button id="newer" type="button">Newer</button>
+    </nav>
+    <p id="progress"></p>
+  </div>
+</header>
+<main class="wrap" id="main"><p class="note">Opening your notebook…</p></main>
+<p id="state" role="status" aria-live="polite"></p>
+<script src="app.js"></script>
+</body>
+</html>

@@ -68,6 +68,7 @@ jobs:
           AOC_SMTP_USER: ${{ secrets.AOC_SMTP_USER }}
           AOC_SMTP_PASSWORD: ${{ secrets.AOC_SMTP_PASSWORD }}
           AOC_MAIL_TO: ${{ secrets.AOC_MAIL_TO || secrets.AOC_SMTP_USER }}
+          AOC_NOTES_KEY: ${{ secrets.AOC_NOTES_KEY }}     # optional: the reading notebook
         run: |
           if [ -n "$AOC_SMTP_PASSWORD" ]; then scripts/aoc daily; else scripts/aoc daily --no-send; fi
       - name: Keep the PDF

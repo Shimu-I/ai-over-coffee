@@ -17,7 +17,7 @@ class MigrationTests(unittest.TestCase):
             conn.commit()
             self.assertEqual(db.current_version(conn), 1)
 
-            self.assertEqual(db.migrate(conn), 3)
+            self.assertEqual(db.migrate(conn), db.SCHEMA_VERSION)
             row = conn.execute("SELECT edition_date, status, kind, story_count FROM editions").fetchone()
             self.assertEqual(tuple(row), ("2026-11-24", "sent", "real", None))
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM sources").fetchone()[0], 1)
@@ -29,7 +29,7 @@ class MigrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             conn = db.init_db(Path(d) / "t.db")
             self.assertEqual(db.migrate(conn), db.SCHEMA_VERSION)
-            self.assertEqual(db.SCHEMA_VERSION, 3)
+            self.assertEqual(db.SCHEMA_VERSION, 4)
             conn.close()
 
 

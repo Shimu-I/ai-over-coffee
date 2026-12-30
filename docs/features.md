@@ -9,7 +9,7 @@ Exactly five A4 pages, every day:
 2. **More stories**, and a chart of where the day's articles came from.
 3. **Understanding AI**: one idea explained simply, and five things to study with links.
 4. **Research radar**: up to five papers in the authors' own words.
-5. **Think it over**: six brainstorming questions about that day's stories with room to write, and ten to-dos.
+5. **Think it over**: six brainstorming questions about that day's stories with boxes to type in, and ten to-dos to tick.
 
 A quiet news day says so instead of padding. Tap any story, paper or study item to open the original.
 
@@ -30,6 +30,13 @@ A quiet news day says so instead of padding. Tap any story, paper or study item 
 - Emailed as a designed message with the PDF attached, through Gmail (App Password), retried on temporary failures, never sent
   twice. Secrets live in a private file, never in the project.
 
+## Reading notebook and reports (optional)
+Switched on with the steps in [REPRODUCTION.md](REPRODUCTION.md), part 4.
+- A private page for each edition: mark stories read or postponed, answer the questions, tick the to-dos. It saves as you type,
+  keeps unsent changes on the device when there is no connection, and lists what you postponed in the last 30 days.
+- A report by email after each week and month: read, postponed and missed stories, by subject, and whether you are keeping up.
+  `scripts/aoc report` shows the last 7 days; `--month` this month; `--send` emails it.
+
 ## Running by itself
 Choose one:
 - **Cloud** (free, no computer needed): GitHub builds the paper each morning. `scripts/aoc schedule install --cloud`
@@ -42,7 +49,7 @@ Choose one:
 
 ## Commands (try `scripts/aoc --help`)
 `doctor` `setup` `sample` `preview` `collect` `edition` `brew` `retry` `check-links`
-`daily` `tick` `health` `housekeeping` `sync` `schedule` `patches` `status`
+`daily` `tick` `health` `housekeeping` `sync` `report` `schedule` `patches` `status`
 
 ## Check the schedule yourself
 1. `scripts/aoc schedule install`, then `scripts/aoc schedule status`: three timers, next run 06:30.

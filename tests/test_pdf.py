@@ -88,11 +88,20 @@ class PdfTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "t.pdf"
             render.build_pdf(ed, path, FONTS, TZ)
-            links = [{a.get_object()["/A"]["/URI"] for a in page.get("/Annots", [])} for page in PdfReader(str(path)).pages]
+            links = [{a.get_object()["/A"]["/URI"] for a in page.get("/Annots", [])
+                      if "/A" in a.get_object()} for page in PdfReader(str(path)).pages]
         self.assertEqual(links[0], {s.url for s in ed.headlines})
         self.assertEqual(links[1], {s.url for s in ed.also})
         self.assertEqual(links[2], {c.resources[0].url for c in [ed.concept, *ed.study]})
         self.assertEqual(links[3], {s.url for s in ed.research})
+
+    def test_the_last_page_can_be_filled_in(self):
+        ed = compose.compose_edition(fixtures.sample_selection(NOW), LEARNING, CFG, DAY, 1, "real", compose.LIMIT_STEPS[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "t.pdf"
+            render.build_pdf(ed, path, FONTS, TZ)
+            fields = PdfReader(str(path)).get_fields()
+        self.assertEqual({f"answer{i + 1}" for i in range(len(ed.questions))} | {f"todo{i + 1}" for i in range(10)}, set(fields))
 
     def test_real_edition_shows_issue_number_and_no_sample_banner(self):
         ed, pages, text, tmp = build(fixtures.sample_selection(NOW), kind="real", issue=7)
