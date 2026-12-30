@@ -83,6 +83,8 @@ def edition_items(ed: Edition) -> list[dict[str, Any]]:
                 for s in stories]
     out += [{"id": _id("q", q.text + q.about), "kind": "question", "title": q.text, "about": q.about} for q in ed.questions]
     out += [{"id": _id("t", t), "kind": "todo", "title": t} for t in ed.todo]
+    if ed.serial:
+        out.append({"id": "serial", "kind": "serial", "title": ed.serial})
     return out
 
 

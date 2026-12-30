@@ -52,6 +52,21 @@ class ReadabilityTests(unittest.TestCase):
             self.assertLessEqual(covers.brightest(im, (0, 0.32, 0.59, 1)), 0.06, c.name)
 
 
+class SitePhotoTests(unittest.TestCase):
+    def test_web_copies_match_the_page(self):
+        import importlib.util
+        import json
+        spec = importlib.util.spec_from_file_location("site_photos", ROOT / "scripts" / "site_photos.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.load_covers = lambda root: COVERS[:2]
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(mod.main(Path(tmp)), 0)
+            listed = json.loads((Path(tmp) / "photos.json").read_text())
+            self.assertEqual([p["name"] for p in listed], ["01", "02"])
+            self.assertTrue((Path(tmp) / "01-s.webp").stat().st_size < 80_000)
+
+
 class SubjectTests(unittest.TestCase):
     ASKS = {"business": ["Smart bet, or bubble?"], "security": ["Could it happen to you?"], "industry": ["Will it matter?"]}
 

@@ -29,7 +29,7 @@ flowchart TD
 | History | Articles seen, editions printed, reports sent | SQLite, one file |
 | Scheduler | Start the program each morning | GitHub Actions `cron` |
 | Delivery | Send the paper and reports | SMTP with a Gmail App Password |
-| Notebook page | Show an edition, take marks and answers | Plain HTML, CSS and JavaScript on GitHub Pages |
+| Notebook page | Show an edition, take marks and answers | Plain HTML, CSS and JavaScript, with Three.js for the cup, on GitHub Pages |
 | Notebook storage | Keep marks and answers | PostgreSQL on Supabase |
 
 ## The daily run
@@ -130,13 +130,17 @@ next in the GitHub Actions cache.
 | `notebook.editions` | One row a day with its stories, questions and to-dos |
 | `notebook.marks` | One row per mark or answer |
 
-The page cannot reach these tables directly. It can only call four functions, and each one checks the key first:
-`nb_days`, `nb_range`, `nb_save` and `nb_publish`.
+The page cannot reach these tables directly. It can only call five functions, and each one checks the key first:
+`nb_days`, `nb_range`, `nb_stats`, `nb_save` and `nb_publish`.
 
 ## The notebook page
 
 `site/` is a static page with no framework. The page itself holds no news, answers or keys.
 
+- `scripts/site_photos.py` makes small web copies of the photos each time the page is published. The date decides which ones
+  an edition shows.
+- `cup.js` draws the 3D cup with a cut-down copy of Three.js, kept in `site/vendor/`. It loads after the page works, so the
+  page never waits for it, and it rests when it is off the screen.
 - The key arrives in the part of the link after `#`, which browsers do not send to the web server. The page stores it on
   the device and removes it from the address bar.
 - Each change is kept on the device first, then sent. If sending fails, it is tried again later.
@@ -173,7 +177,7 @@ Exit codes: `0` done, `1` temporary trouble, `3` needs a person.
 |---|---|---|
 | `ci.yml` | Every push and pull request | Lint, tests on Python 3.12, 3.13 and 3.14, and a sample edition that must have five pages |
 | `daily.yml` | Three times a day, or by hand | Builds and sends the paper once |
-| `pages.yml` | Changes to `site/` | Publishes the notebook page |
+| `pages.yml` | Changes to `site/` or the photos | Publishes the notebook page |
 | `release.yml` | A version tag | Runs all checks and publishes a release |
 
 Dependabot opens a pull request when a library has an update.

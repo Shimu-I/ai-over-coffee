@@ -4,7 +4,7 @@ What AI Over Coffee does today. A living document, updated with every patch that
 changes something you can see. Ideas for later are in [ideas.md](ideas.md).
 
 ## The paper
-Exactly five A4 pages, every day:
+Exactly five A4 pages, every day, each paper with its own number (No. 1, No. 2 and so on) beside the date:
 1. **Front page**: a different coffee photo each day, the lead and up to four more stories, each with a link to the original.
 2. **More stories**, and a chart of where the day's articles came from.
 3. **Understanding AI**: one idea explained simply, and five things to study with links.
@@ -34,10 +34,15 @@ A quiet news day says so instead of padding. Tap any story, paper or study item 
 
 ## Reading notebook and reports (optional)
 Switched on with the steps in [REPRODUCTION.md](REPRODUCTION.md), part 4.
-- A private page for each edition: mark stories read or postponed, answer the questions, tick the to-dos. It saves as you type,
+- A private page for each edition, with your photos and a 3D cup that fills as you read: one bean per story, and latte art
+  when all are read. It is skipped on devices that cannot show it or ask for less motion.
+- On that page, mark stories read or postponed, answer the questions, tick the to-dos. It saves as you type,
   keeps unsent changes on the device when there is no connection, and lists what you postponed in the last 30 days.
 - A report by email after each week and month: read, postponed and missed stories, by subject, and whether you are keeping up.
   `scripts/aoc report` shows the last 7 days; `--month` this month; `--send` emails it.
+
+- A read-only dashboard on that page: days active, days in a row, totals, and a calendar where each day's cup fills with the
+  share of stories you read. It updates as you mark, type and tick.
 
 ## Running by itself
 Choose one:

@@ -19,3 +19,4 @@ aoc-patch-*/
 aoc-patch-*.zip
 .patch-history/
 config/*.new
+site/photos/

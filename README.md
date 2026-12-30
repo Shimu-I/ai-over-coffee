@@ -19,9 +19,9 @@ The front page changes its photo every day:
 
 ![Three front pages, each with a different coffee photo](docs/images/front-page-photos.jpg)
 
-The reading notebook on a phone:
+The reading notebook on a phone, and its dashboard:
 
-<img src="docs/images/notebook-phone.jpg" alt="The notebook, with Read and Postpone buttons under each story" width="280">
+<img src="docs/images/notebook-phone.jpg" alt="The notebook, with a 3D cup that fills as you read and the day's totals" width="280"> <img src="docs/images/notebook-dashboard.jpg" alt="The dashboard, with days active and totals" width="280">
 
 The stories in these pictures are made up.
 
@@ -42,7 +42,7 @@ each week and month.
 | Settings | YAML (PyYAML) |
 | Automation, CI/CD | GitHub Actions, Dependabot, Ruff, unittest |
 | Email | SMTP with a Gmail App Password |
-| Notebook (optional) | Plain HTML, CSS and JavaScript on GitHub Pages, with PostgreSQL on Supabase |
+| Notebook (optional) | Plain HTML, CSS and JavaScript with Three.js on GitHub Pages, with PostgreSQL on Supabase |
 
 ## Problem and solution
 
@@ -65,6 +65,8 @@ The last page asks you to think about what you read, and the notebook shows whet
 - **Tap to read**: every story, paper and study item opens its original.
 - **No repeats**: one event is one story, and a printed story never comes back.
 - **Questions you can answer**: type and tick in the PDF itself, or in the notebook, which saves as you type.
+- **A cup that fills as you read**: in the notebook, each story you read drops a bean into a 3D cup.
+- **A reading dashboard**: days active, days in a row, totals and a calendar, updated as you use the notebook.
 - **Reading reports**: read, postponed and missed stories, by subject, every week and month (needs the notebook).
 - **Runs by itself**: built in the cloud each morning, retried if it fails, and copied to your computer when it is online.
 

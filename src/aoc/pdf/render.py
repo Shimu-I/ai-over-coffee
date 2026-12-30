@@ -271,7 +271,7 @@ class Renderer:
         return self.ed.day.strftime("%A, %d %B %Y")
 
     def issue_label(self) -> str:
-        return {"real": f"Issue No. {self.ed.issue_no}" if self.ed.issue_no else "", "preview": "Preview",
+        return {"real": "", "preview": "Preview",
                 "sample": "Sample edition"}[self.ed.kind]
 
     def footer(self, n: int) -> None:
@@ -317,7 +317,13 @@ class Renderer:
             c.clipPath(p, stroke=0, fill=0)
             self.cup_top(W - 78, H - band + 200, 150)
             c.restoreState()
-        self.label(M, H - 32, self.date_label(), 8.5, MILK, self.f.sans)
+        x = M
+        if ed.serial:                          # the number in a badge, the date beside it
+            wide = stringWidth(ed.serial, self.f.sans_bold, 10.5) + 18
+            self.box(M, H - 38, wide, 19, CREMA, 9.5)
+            self.label(M + 9, H - 32.2, ed.serial, 10.5, ESPRESSO)
+            x += wide + 10
+        self.label(x, H - 32, self.date_label(), 9.5 if ed.serial else 8.5, MILK, self.f.sans)
         self.label(W - M, H - 32, self.issue_label(), 8.5, CREMA, right=True)
         name = self.clean(ed.publication)
         size = min(96.0, 100 * CW / stringWidth(name, self.f.serif_bold, 100))

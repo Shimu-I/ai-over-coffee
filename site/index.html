@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#2a1712">
@@ -12,19 +12,22 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
+<header id="top">
+  <div class="shot" id="cover"></div>
+  <canvas id="cup" aria-hidden="true"></canvas>
   <div class="wrap">
-    <p class="brand">AI Over Coffee</p>
+    <p class="brand"><span id="serial" hidden></span><span>AI Over Coffee</span></p>
     <h1 id="title">My notebook</h1>
-    <nav id="nav" hidden>
+    <nav id="nav" aria-label="Editions" hidden>
       <button id="older" type="button">Older</button>
       <select id="day" aria-label="Edition"></select>
       <button id="newer" type="button">Newer</button>
     </nav>
-    <p id="progress"></p>
+    <div id="progress"></div>
   </div>
 </header>
-<main class="wrap" id="main"><p class="note">Opening your notebook…</p></main>
+<nav id="parts" aria-label="Sections" hidden></nav>
+<main id="main"><p class="note wrap">Opening your notebook…</p></main>
 <p id="state" role="status" aria-live="polite"></p>
 <script src="app.js"></script>
 </body>

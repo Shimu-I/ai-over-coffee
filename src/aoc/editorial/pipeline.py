@@ -89,7 +89,7 @@ def _subject_line(ed: Edition, learning: lib.Learning) -> str:
 def digest(ed: Edition) -> dict[str, Any]:
     """The part of an edition the email and the reading notebook need."""
     return {
-        "date": ed.day.strftime("%A, %d %B %Y"), "issue": ed.issue_no,
+        "date": ed.day.strftime("%A, %d %B %Y"), "issue": ed.issue_no, "serial": ed.serial,
         "headlines": [{"title": s.title, "source": s.source, "url": s.url, "summary": s.summary} for s in ed.headlines],
         "concept": {"name": ed.concept.name, "what": ed.concept.what},
         "question": {"text": ed.questions[0].text, "about": ed.questions[0].about} if ed.questions else None,

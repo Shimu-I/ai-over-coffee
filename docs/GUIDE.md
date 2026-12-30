@@ -23,10 +23,12 @@ month shows whether you are keeping up.
 3. **Open your notebook** with the **Mark stories and answer online** button in the email.
 4. **Mark each story.** Opening a story from the notebook marks it as read. You can also tap **Read**, or
    **Postpone** to keep it for later. Tap the same button again to undo it.
+   Each story you read drops a bean into the cup at the top. Read them all and the cup is full.
 5. **Answer a question or two** and tick the to-dos you have done. Everything saves as you go.
 
 Short of time? Read only the front page and postpone what looks interesting. Postponed stories stay listed at the
-bottom of the notebook for 30 days. To go back to another day, use **Older**, **Newer** or the date list at the top.
+bottom of the notebook for 30 days. To go back to another day, use **Older**, **Newer** or the list at the top, where
+each paper has its number and date.
 
 ### What is on each page
 
@@ -49,6 +51,11 @@ You can type and tick in both, but only the notebook counts towards your reports
 | Needs | A browser and a connection | An app that supports PDF forms, such as Adobe Acrobat Reader |
 
 If the connection drops while the notebook is open, your changes stay on that device and are sent later.
+
+### Your dashboard
+
+At the bottom of the notebook, **Your dashboard** shows how many days you were active, your longest run of days, your
+totals, and a calendar with one cup for each day's paper. You cannot edit it. It counts what you do on the page, straight away.
 
 ### Your reports
 

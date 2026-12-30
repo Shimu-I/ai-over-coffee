@@ -68,7 +68,7 @@ class PipelineTests(unittest.TestCase):
         text = self.text(res.path)
         self.assertIn("Alpha Lab releases open-weights vision model Prism", text)
         self.assertIn("Scaling laws for sparse mixture models", text)   # research radar
-        self.assertIn("Issue No. 1", text)
+        self.assertIn("No. 1", text)
         used = self.conn.execute("SELECT COUNT(*) FROM articles WHERE used_in_edition='2026-11-25'").fetchone()[0]
         self.assertEqual(used, 4)
 
@@ -111,7 +111,7 @@ class PipelineTests(unittest.TestCase):
         text = self.text(res.path)
         self.assertIn("Zeta Cloud launches managed fine-tuning", text)
         self.assertNotIn("Alpha Lab releases open-weights", text)
-        self.assertIn("Issue No. 2", text)
+        self.assertIn("No. 2", text)
 
     def test_preview_does_not_use_up_stories(self):
         self.seed()

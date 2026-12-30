@@ -24,7 +24,7 @@ ai-over-coffee/
   .github/workflows/  tests, the daily cloud edition, the notebook page and releases
   site/              the reading notebook's web page (GitHub Pages)
   notebook/          its database (Supabase): tables and access rules
-  scripts/           small command-line tools (aoc, probe_sources.py)
+  scripts/           small command-line tools (aoc, probe_sources.py, site_photos.py)
   tests/             unit tests (stdlib unittest)
   assets/covers/     the front-page photos, numbered, and photos.yaml that describes them
   data/              runtime state (SQLite database)        - git-ignored

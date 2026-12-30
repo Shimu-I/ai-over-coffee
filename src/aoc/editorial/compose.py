@@ -73,6 +73,11 @@ class Edition:
     scanned: int = 0
     by_source: list[tuple[str, int]] = field(default_factory=list)
 
+    @property
+    def serial(self) -> str:
+        """The paper's running number, to keep track of which one it is."""
+        return f"No. {self.issue_no}" if self.issue_no else ""
+
 
 WHY = {
     "open": "Open releases let anyone inspect, run and build on the work, which tends to speed up the whole field.",

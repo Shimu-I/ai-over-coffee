@@ -81,11 +81,12 @@ def html_body(digest: dict[str, Any], kind: str, publication: str, tagline: str,
     topics = {i["url"]: i.get("topic", "") for i in digest.get("items") or [] if i.get("url")}
     note = {"sample": "Sample edition: made-up test stories, not real news.",
             "preview": "Preview: real news, not counted as today's edition."}.get(kind, "")
-    issue = f'Issue No. {digest["issue"]}' if digest.get("issue") else kind.capitalize() if kind != "real" else ""
+    issue = digest.get("serial") or (kind.capitalize() if kind != "real" else "")
     dark = f"background:{ESPRESSO}"
-    rows = (f'<tr><td class="p" style="padding:18px 32px;{dark};border-radius:20px 20px 0 0"><table role="presentation" width="100%" cellpadding="0" '
-            f'cellspacing="0"><tr><td style="font:13px {SANS};color:#d9c3b2">{escape(digest.get("date", ""))}</td>'
-            f'<td align="right" style="font:bold 13px {SANS};color:{CREMA}">{escape(issue)}</td></tr></table></td></tr>')
+    badge = (f'<span style="display:inline-block;margin-right:12px;padding:6px 14px;background:{CREMA};border-radius:16px;font:bold 15px {SANS};'
+             f'color:{ESPRESSO};white-space:nowrap">{escape(issue)}</span>') if issue else ""
+    rows = (f'<tr><td class="p" style="padding:18px 32px;{dark};border-radius:20px 20px 0 0;font:15px {SANS};color:#f3ede5">'
+            f'{badge}{escape(digest.get("date", ""))}</td></tr>')
     if photo:
         rows += (f'<tr><td style="{dark};font-size:0;line-height:0"><img src="{escape(photo, quote=True)}" width="620" alt="{escape(publication, quote=True)}" '
                  f'style="display:block;width:100%;height:auto;border:0;font:bold 42px/1.4 {SERIF};color:#ffffff"></td></tr>')

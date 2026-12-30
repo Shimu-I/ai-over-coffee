@@ -215,7 +215,7 @@ class DeliverTests(unittest.TestCase):
 
 
 class TemplateTests(unittest.TestCase):
-    DIGEST = {"date": "Wednesday, 30 December 2026", "issue": 3,
+    DIGEST = {"date": "Wednesday, 30 December 2026", "issue": 3, "serial": "No. 3",
               "headlines": [{"title": "<b>Bold</b> & co", "source": "Lab", "url": "https://x.test/?a=1&b=2", "summary": "It <i>works</i>."},
                             {"title": "Second", "source": "Press", "url": "javascript:alert(1)", "summary": ""}],
               "concept": {"name": "Agents", "what": "A loop."}, "question": {"text": "What next?", "about": "Second"}}
@@ -226,7 +226,7 @@ class TemplateTests(unittest.TestCase):
         self.assertNotIn("<i>works", html)
         self.assertNotIn("javascript:", html)
         self.assertNotIn("<img", html)
-        for needle in ("Issue No. 3", "Agents", "What next?", "attached as a PDF"):
+        for needle in ("No. 3", "Agents", "What next?", "attached as a PDF"):
             self.assertIn(needle, html)
 
     def test_the_photo_travels_inside_the_email(self):

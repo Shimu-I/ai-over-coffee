@@ -2,7 +2,7 @@
 // Everything here is drawn with textContent, so nothing in a headline or an answer can run as code.
 const $ = (id) => document.getElementById(id);
 const KEY = "aoc-key", PENDING = "aoc-pending";
-let cfg, days = [], day = "", items = [], marks = {}, later = [], timer = 0, sending = false;
+let cfg, days = [], day = "", items = [], marks = {}, later = [], photos = [], numbers = {}, stats = null, timer = 0, sending = false;
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -39,13 +39,16 @@ async function rpc(name, args, keepalive = false) {
 // ---- saving: kept on this device first, then sent; unsent work survives a closed page or no network ----
 function change(d, item, patch) {
   const id = `${d} ${item}`;
+  count(d, item, marks[id], -1);
   marks[id] = { status: null, note: null, ...marks[id], ...patch };
+  count(d, item, marks[id], 1);
   pending[id] = marks[id];
   store.set(PENDING, JSON.stringify(pending));
   say("Saving…");
   clearTimeout(timer);
   timer = setTimeout(flush, "note" in patch ? 700 : 50);
   progress();
+  dashboard();
 }
 async function flush(leaving = false) {
   if (sending && !leaving) { clearTimeout(timer); timer = setTimeout(flush, 300); return; }
@@ -68,10 +71,101 @@ async function flush(leaving = false) {
 addEventListener("online", () => Object.keys(pending).length && flush());
 addEventListener("pagehide", () => Object.keys(pending).length && flush(true));
 
+// ---- photos: a random few for each edition, the same ones whenever that edition is opened ----
+function pickPhotos(seed) {
+  let h = 2166136261;
+  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9 | 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+  const pool = photos.map((p) => [rnd(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), out = [];
+  while (pool.length) {                                 // no two of the same scene in a row
+    const i = pool.findIndex((p) => p.scene !== out.at(-1)?.scene);
+    out.push(...pool.splice(Math.max(i, 0), 1));
+  }
+  return out;
+}
+function shot(p, sizes, eager = false) {
+  const box = el("div", { className: "shot" });
+  if (!p) return box;
+  const img = el("img", { alt: "", decoding: "async", loading: eager ? "eager" : "lazy", sizes });
+  img.srcset = `photos/${p.name}-s.webp 800w, photos/${p.name}.webp 1600w`;
+  img.src = `photos/${p.name}.webp`;
+  img.style.objectPosition = `${Math.round(p.x * 100)}% 60%`;
+  box.append(img);
+  return box;
+}
+let cup = null, poured = [0, 0];
+function pour(read, total) { poured = [read, total]; cup?.set(read, total); }
+async function loadCup() {      // extra decoration, about 190 kB: after the page works, and not when less motion or data is wanted
+  if (cup || matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData) return;
+  try {
+    const { startCup } = await import("./cup.js");
+    cup = startCup($("cup"));
+    document.body.classList.add("cup");
+    cup.set(...poured);
+  } catch { /* no 3D here: the photo alone is fine */ }
+}
+function cover(p) { const c = shot(p, "100vw", true); c.id = "cover"; $("cover").replaceWith(c); }
+
+// ---- the dashboard: read only, counted from the marks and answers ----
+function count(d, item, m, by) {                 // keeps the day's counts right without asking the server again
+  const s = stats?.find((x) => x.day === d);
+  if (!s || !m) return;
+  if (item.startsWith("s_") && m.status === "read") s.read += by;
+  if (item.startsWith("s_") && m.status === "postponed") s.postponed += by;
+  if (item.startsWith("q_") && m.note) s.answered += by;
+  if (item.startsWith("t_") && m.status === "done") s.done += by;
+}
+const active = (s) => s.read + s.postponed + s.answered + s.done > 0;
+function streaks() {                             // papers in a row; today's still counts as open until tomorrow
+  let run = 0, best = 0;
+  for (const s of stats) { run = active(s) ? run + 1 : 0; best = Math.max(best, run); }
+  if (stats.length > 1 && !active(stats.at(-1))) for (let i = stats.length - 2; i >= 0 && active(stats[i]); i--) run++;
+  return [run, best];
+}
+function dashboard() {
+  const box = $("dash");
+  if (!box || !stats?.length) return;
+  const sum = (k) => stats.reduce((n, s) => n + s[k], 0), days_ = stats.filter(active).length, [run, best] = streaks();
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const row = (name, n, of) => {
+    const fill = el("i"), track = el("div", { className: "track" }, fill);
+    fill.style.width = `${of ? (100 * n) / of : 0}%`;
+    track.setAttribute("aria-hidden", "true");
+    return el("div", { className: "row" }, el("span", { textContent: name }), el("b", { textContent: `${n} of ${of}` }), track);
+  };
+  // the calendar: whole weeks from Monday, at least five and at most twelve
+  const by = Object.fromEntries(stats.map((s) => [s.day, s])), last = stats.at(-1).day;
+  const monday = (d) => shift(d, -((new Date(d + "T12:00:00Z").getUTCDay() + 6) % 7));
+  const end = shift(monday(last), 6), weeks = Math.min(12, Math.max(5, Math.round((Date.parse(end) - Date.parse(monday(stats[0].day))) / 6048e5 + 0.5)));
+  const cells = [..."MTWTFSS"].map((c) => el("span", { className: "dow", textContent: c }));
+  for (let i = weeks * 7 - 1; i >= 0; i--) {
+    const d = shift(end, -i), s = by[d], c = el("span", { className: "cell", textContent: Number(d.slice(8)) });
+    if (s) {
+      c.classList.add("paper");
+      if (active(s)) c.classList.add("on");
+      c.style.setProperty("--full", `${Math.round((100 * s.read) / (s.stories || 1))}%`);
+      c.title = `${numbers[d] ? numbers[d] + ", " : ""}${nice(d)}: ${s.read} of ${s.stories} read, ${s.postponed} postponed, ${plural(s.answered, "answer")}, ${s.done} ticked`;
+    }
+    if (d === last) c.classList.add("today");
+    cells.push(c);
+  }
+  const cal = el("div", { className: "cal" }, ...cells);
+  cal.setAttribute("role", "img");
+  cal.setAttribute("aria-label", `Calendar: active on ${days_} of ${plural(stats.length, "paper")}`);
+  box.replaceChildren(
+    el("div", { className: "tile big" }, el("p", {}, el("b", { textContent: days_ }), ` of ${plural(stats.length, "day")} active`),
+      el("p", { className: "from", textContent: "A day counts when you read, postpone, answer or tick something." }),
+      el("div", { className: "runs" }, el("p", {}, el("b", { textContent: run }), run === 1 ? "day in a row" : "days in a row"), el("p", {}, el("b", { textContent: best }), "longest run"))),
+    el("div", { className: "tile" }, el("h3", { textContent: "All your papers" }), row("Stories read", sum("read"), sum("stories")), row("Postponed", sum("postponed"), sum("stories")),
+      row("Questions answered", sum("answered"), sum("questions")), row("To-dos ticked", sum("done"), sum("todos"))),
+    el("div", { className: "tile" }, el("h3", { textContent: "Day by day" }), cal,
+      el("p", { className: "from", textContent: "Each cup is a day's paper. It fills with the share of stories you read." })));
+}
+
 // ---- drawing ----
 function safe(url) { return /^https?:\/\//.test(url || "") ? url : "#"; }
 
-function story(it, d) {
+function story(it, d, photo) {
   const id = `${d} ${it.id}`;
   const read = el("button", { type: "button", textContent: "Read" });
   const post = el("button", { type: "button", textContent: "Postpone", className: "later" });
@@ -80,25 +174,28 @@ function story(it, d) {
     read.setAttribute("aria-pressed", s === "read");
     post.setAttribute("aria-pressed", s === "postponed");
     post.textContent = s === "postponed" ? "Postponed" : "Postpone";
+    box.classList.toggle("read", s === "read");
+    box.classList.toggle("postponed", s === "postponed");
   };
   const set = (s) => { change(d, it.id, { status: s }); paint(); };
   read.onclick = () => set(marks[id]?.status === "read" ? null : "read");
   post.onclick = () => set(marks[id]?.status === "postponed" ? null : "postponed");
   const link = el("a", { href: safe(it.url), target: "_blank", rel: "noopener noreferrer", textContent: it.title });
   link.onclick = () => { if (marks[id]?.status !== "read") set("read"); };
-  paint();
   const from = el("p", { className: "from" }, el("b", { textContent: it.source || "" }), it.topic ? `  ·  ${it.topic}` : "");
   const box = el("article", {}, from, el("h3", {}, link));
+  if (photo) { box.classList.add("lead"); box.prepend(shot(photo, "(max-width:1160px) 100vw, 1112px")); }
   if (it.summary) box.append(el("p", { textContent: it.summary }));
   box.append(el("div", { className: "acts" }, read, post));
+  paint();
   return box;
 }
 function question(it) {
   const id = `${day} ${it.id}`, d = day;
-  const area = el("textarea", { value: marks[id]?.note || "", maxLength: 20000 });
+  const area = el("textarea", { value: marks[id]?.note || "", maxLength: 20000, placeholder: "Write what you think" });
   area.setAttribute("aria-label", it.title);
   area.oninput = () => change(d, it.id, { note: area.value });
-  const box = el("article", {}, el("h3", { textContent: it.title }));
+  const box = el("article", { className: "ask" }, el("h3", { textContent: it.title }));
   if (it.about) box.append(el("p", { className: "from", textContent: it.about }));
   box.append(area);
   return box;
@@ -110,28 +207,60 @@ function todo(it) {
   return el("label", { className: "todo" }, tick, el("span", { textContent: it.title }));
 }
 function progress() {
-  const st = items.filter((i) => i.kind === "story"), of = (s) => st.filter((i) => marks[`${day} ${i.id}`]?.status === s).length;
-  $("progress").textContent = st.length ? `${of("read")} of ${st.length} stories read, ${of("postponed")} postponed` : "";
+  const mark = (i) => marks[`${day} ${i.id}`] || {}, kind = (k) => items.filter((i) => i.kind === k);
+  const st = kind("story"), qs = kind("question"), ts = kind("todo");
+  const read = st.filter((i) => mark(i).status === "read").length, put = st.filter((i) => mark(i).status === "postponed").length;
+  pour(read, st.length);
+  if (!st.length) return $("progress").replaceChildren();
+  const part = (n) => { const i = el("i"); i.style.width = `${(100 * n) / st.length}%`; return i; };
+  const tally = (n, text) => el("span", {}, el("b", { textContent: n }), text);
+  const bar = el("div", { className: "bar" }, part(read), part(put));
+  bar.setAttribute("aria-hidden", "true");
+  $("progress").replaceChildren(bar, el("p", { className: "tally" },
+    tally(read, `of ${st.length} read`), tally(put, "postponed"),
+    tally(qs.filter((i) => mark(i).note).length, `of ${qs.length} answered`),
+    tally(ts.filter((i) => mark(i).status === "done").length, `of ${ts.length} ticked`)));
 }
 function draw() {
+  const serial = numbers[day];
+  $("serial").hidden = !serial;
+  $("serial").textContent = serial || "";
   $("title").textContent = nice(day);
   document.title = `${nice(day)}: AI Over Coffee`;
-  $("nav").hidden = false;
-  $("day").replaceChildren(...days.map((d) => el("option", { value: d, textContent: short(d), selected: d === day })));
+  $("nav").hidden = $("parts").hidden = false;
+  $("day").replaceChildren(...days.map((d) => el("option", { value: d, textContent: numbers[d] ? `${numbers[d]}, ${short(d)}` : short(d), selected: d === day })));
   $("older").disabled = days.indexOf(day) >= days.length - 1;
   $("newer").disabled = days.indexOf(day) <= 0;
-  const main = $("main"), of = (k, w) => items.filter((i) => i.kind === k && (!w || i.where === w));
+  const main = $("main"), of = (k, w) => items.filter((i) => i.kind === k && (!w || i.where === w)), pics = pickPhotos(day);
   main.replaceChildren();
-  const part = (name, note, nodes) => nodes.length && main.append(el("h2", { textContent: name }), el("p", { className: "note", textContent: note }), ...nodes);
-  part("Front page", "Opening a story marks it as read.", of("story", "front").map((i) => story(i, day)));
-  part("More stories", "Also worth knowing.", of("story", "more").map((i) => story(i, day)));
-  part("Research radar", "New papers.", of("story", "research").map((i) => story(i, day)));
-  part("Think it over", "Your answers save as you type.", of("question").map(question));
-  part("Today's ten", "Tick them off as you go.", of("todo").map(todo));
-  part("Postponed earlier", "From the 30 days before this edition.", later.map(({ it, d }) => story(it, d)));
+  $("parts").replaceChildren();
+  cover(pics.shift());
+  const band = (name, note, photo, sizes) => el("div", { className: "band" }, shot(photo, sizes), el("h2", { textContent: name }), el("p", { textContent: note }));
+  const part = (cls, name, note, nodes) => {
+    if (!nodes.length) return;
+    const head = band(name, note, pics.shift(), cls === "ten" ? "(max-width:760px) 100vw, 460px" : "(max-width:1160px) 100vw, 1112px");
+    const body = cls === "ten" ? el("div", { className: "split" }, head, el("div", { className: "list" }, ...nodes))
+                               : el("div", {}, head, el("div", { className: "grid" }, ...nodes));
+    main.append(el("section", { id: `part-${cls}`, className: cls }, el("div", { className: "wrap" }, body)));
+    const go = el("a", { href: `#part-${cls}`, textContent: name });
+    go.onclick = (e) => { e.preventDefault(); $(`part-${cls}`).scrollIntoView(); };      // the address keeps the day
+    $("parts").append(go);
+  };
+  const front = of("story", "front"), leadPhoto = pics.shift();
+  part("front", "Front page", "Opening a story marks it as read.", front.map((i, n) => story(i, day, n ? null : leadPhoto)));
+  part("more", "More stories", "Also worth knowing.", of("story", "more").map((i) => story(i, day)));
+  part("research", "Research radar", "New papers.", of("story", "research").map((i) => story(i, day)));
+  part("think", "Think it over", "Your answers save as you type.", of("question").map(question));
+  part("ten", "Today's ten", "Tick them off as you go.", of("todo").map(todo));
+  part("later", "Postponed earlier", "From the 30 days before this edition.", later.map(({ it, d }) => story(it, d)));
+  if (stats?.length) {
+    part("mine", "Your dashboard", "It updates as you use this page.", [el("div")]);
+    $("part-mine").querySelector(".grid").id = "dash";
+    dashboard();
+  }
   progress();
 }
-function message(...lines) { $("main").replaceChildren(...lines.map((t) => el("p", { className: "note", textContent: t }))); }
+function message(...lines) { $("main").replaceChildren(...lines.map((t) => el("p", { className: "note wrap", textContent: t }))); }
 
 async function open(want) {
   say("");
@@ -140,6 +269,10 @@ async function open(want) {
   marks = {};
   for (const m of data.marks) marks[`${m.day} ${m.item}`] = { status: m.status, note: m.note };
   Object.assign(marks, pending);
+  for (const e of data.editions) {                    // "No. 1": the paper's running number
+    const n = e.items.find((i) => i.kind === "serial");
+    if (n) numbers[e.day] = n.title;
+  }
   items = data.editions.find((e) => e.day === day)?.items || [];
   later = data.editions.filter((e) => e.day !== day).reverse().flatMap((e) =>
     e.items.filter((it) => it.kind === "story" && marks[`${e.day} ${it.id}`]?.status === "postponed").map((it) => ({ it, d: e.day })));
@@ -148,7 +281,15 @@ async function open(want) {
   if (want && want !== day) say(`There is no edition for ${want}, so this is the latest one.`);
   scrollTo(0, 0);
 }
+function unsent(id, m) {          // work kept on this device that the server's counts do not know yet; what it replaces is unknown
+  const [d, item] = id.split(" "), s = stats?.find((x) => x.day === d);
+  if (s) count(d, item, m, 1);
+}
 async function start() {
+  if (!photos.length) {
+    try { photos = await (await fetch("photos/photos.json")).json(); } catch { photos = []; }      // no photos: a plain header
+    if (!day) cover(pickPhotos(new Date().toISOString().slice(0, 10))[0]);
+  }
   const [want, given] = location.hash.slice(1).split(".");
   if (given) { key = given; store.set(KEY, key); }
   if (!key) return message("This notebook is private.", "Open it once from the button in your morning email. After that, links in the PDF work on this device too.");
@@ -157,7 +298,10 @@ async function start() {
     if (!cfg.api) return message("The notebook is not switched on yet.");
     days = await rpc("nb_days", {});
     if (!days.length) return message("Your notebook is empty. It fills up with the next edition.");
+    stats = await rpc("nb_stats", {}).catch(() => null);       // without it, only the dashboard is missing
+    for (const [id, m] of Object.entries(pending)) unsent(id, m);
     await open(want);
+    loadCup();
     if (Object.keys(pending).length) flush();
   } catch (e) {
     if (e.body?.code === "28000") { store.set(KEY, ""); key = ""; return message("That link's key does not work any more.", "Open the button in your latest morning email."); }

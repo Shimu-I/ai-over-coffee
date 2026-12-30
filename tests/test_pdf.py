@@ -106,7 +106,7 @@ class PdfTests(unittest.TestCase):
     def test_real_edition_shows_issue_number_and_no_sample_banner(self):
         ed, pages, text, tmp = build(fixtures.sample_selection(NOW), kind="real", issue=7)
         self.addCleanup(tmp.cleanup)
-        self.assertIn("Issue No. 7", text[0])
+        self.assertIn("No. 7", text[0])
         self.assertNotIn("Sample edition", text[0])
 
     def test_quiet_day_does_not_invent_stories(self):

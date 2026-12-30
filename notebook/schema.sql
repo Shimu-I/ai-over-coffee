@@ -1,6 +1,6 @@
 -- The reading notebook: what was in each edition, what you marked, and what you wrote.
 -- Nothing here is readable without your private key. The tables sit in a schema the web API does not
--- expose, and the only way in is through the four functions below, which check the key first.
+-- expose, and the only way in is through the five functions below, which check the key first.
 
 create schema if not exists notebook;
 revoke all on schema notebook from public;
@@ -83,8 +83,29 @@ begin
                    (select day from notebook.editions order by day desc limit 60) x), '[]'::jsonb);
 end $$;
 
+-- One row of counts for each day of the last year, for the dashboard. It only reads.
+create or replace function public.nb_stats(k text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform notebook.check_key(k);
+  return coalesce((select jsonb_agg(to_jsonb(x) order by x.day) from (
+    select e.day,
+           count(*) filter (where i.v->>'kind' = 'story') as stories,
+           count(*) filter (where i.v->>'kind' = 'story' and m.status = 'read') as read,
+           count(*) filter (where i.v->>'kind' = 'story' and m.status = 'postponed') as postponed,
+           count(*) filter (where i.v->>'kind' = 'question') as questions,
+           count(*) filter (where i.v->>'kind' = 'question' and m.note is not null) as answered,
+           count(*) filter (where i.v->>'kind' = 'todo') as todos,
+           count(*) filter (where i.v->>'kind' = 'todo' and m.status = 'done') as done
+    from notebook.editions e
+    cross join lateral jsonb_array_elements(e.items) as i(v)
+    left join notebook.marks m on m.day = e.day and m.item = i.v->>'id'
+    where e.day > current_date - 366
+    group by e.day) x), '[]'::jsonb);
+end $$;
+
 revoke all on all functions in schema notebook from public;
 revoke all on function public.nb_publish(text, date, jsonb), public.nb_range(text, date, date),
-  public.nb_save(text, date, text, text, text), public.nb_days(text) from public;
+  public.nb_save(text, date, text, text, text), public.nb_days(text), public.nb_stats(text) from public;
 grant execute on function public.nb_publish(text, date, jsonb), public.nb_range(text, date, date),
-  public.nb_save(text, date, text, text, text), public.nb_days(text) to anon;
+  public.nb_save(text, date, text, text, text), public.nb_days(text), public.nb_stats(text) to anon;
