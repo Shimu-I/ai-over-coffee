@@ -29,7 +29,7 @@ health:
   collect_stale_hours: null      # alert if no successful collection for this long (null = 3x the interval)
   edition_grace_minutes: 90      # alert if today's edition is still missing this long after edition_time
   gap_hours: 6                   # report a pause in collection longer than this
-  quiet_source_days: 14          # flag a feed that answers but has had nothing new for this long
+  quiet_source_days: 45          # flag a feed that answers but has had nothing new for this long
   disk_alert_mb: 500
   disk_warn_mb: 2000
   alert_repeat_hours: 24         # the same alert is not emailed again within this time

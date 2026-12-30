@@ -1,3 +1,4 @@
+import itertools
 import tempfile
 import unittest
 from datetime import date, datetime, timedelta, timezone
@@ -13,6 +14,7 @@ from helpers import ROOT
 CFG = load_config(ROOT)
 LEARNING = lib.load_learning(ROOT)
 NOW = datetime(2026, 11, 25, 6, 0, tzinfo=timezone.utc)
+NUMBERS = itertools.count(1)
 
 
 class SelectionTests(unittest.TestCase):
@@ -129,6 +131,47 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(len(sel.headlines), CFG["edition"]["headlines_max"])
         scores = [s.score for s in sel.headlines]
         self.assertEqual(scores, sorted(scores, reverse=True))
+
+
+class CoverageTests(unittest.TestCase):
+    @staticmethod
+    def story(title, score, source="Press", topic="ml", kind="industry", world=False):
+        n = next(NUMBERS)
+        return compose.Story(title=title, source=source, url=f"https://x.test/{n}", published=NOW, summary="", why="w",
+                             kind=kind, score=score, article_ids=[n], topic=topic, world=world)
+
+    def test_topics(self):
+        for title, src, want in [("Segmenting images of roads", "a", "vision"), ("Agents that use tools", "a", "agents"),
+                                 ("Prompting language models", "a", "llm"), ("A humanoid learns to walk", "a", "robotics"),
+                                 ("On convex bandits", "a", "ml"), ("On convex bandits", "arxiv_cs_cv", "vision")]:
+            self.assertEqual(compose.topic_of(title, "", {src}), want, title)
+
+    def test_every_main_research_topic_gets_its_best_paper(self):
+        papers = [self.story(f"L{i}", 9 - i / 10, topic="llm") for i in range(6)]
+        papers += [self.story("V", 2, topic="vision"), self.story("A", 3, topic="agents"), self.story("M", 1)]
+        self.assertEqual([p.title for p in compose.pick_research(papers, 5)], ["L0", "L1", "A", "V", "M"])
+
+    def test_a_missing_subject_takes_the_weakest_free_place(self):
+        chosen = [self.story("a", 5), self.story("b", 4), self.story("only world story", 3, world=True)]
+        nvidia = self.story("NVIDIA chip", 1)
+        wants = [lambda s: "NVIDIA" in s.title, lambda s: s.world]
+        got = compose.reserve(chosen, [*chosen, nvidia], [], wants)
+        self.assertEqual([s.title for s in got], ["a", "only world story", "NVIDIA chip"])
+        self.assertEqual(compose.reserve(chosen, chosen, [nvidia], wants), chosen)       # already on page 1
+
+    def test_one_event_told_in_different_words_is_one_story_and_ranks_higher(self):
+        score = compose.score_story(title="x model", summary="", reliability=3, published=NOW, n_sources=1, now=NOW)
+        words = "amber basalt cobalt dune ember fjord garnet harbor indigo jasper kelp lagoon marble nickel opal".split()
+        cands = [(self.story(f"{a} {b} {i}th", 5, source=f"S{i}"), score) for i, (a, b) in
+                 enumerate((a, b) for a in words[:5] for b in words[5:11])]
+        cands += [(self.story("Hackers steal Gemini source code in Christmas breach", 6, source="One"), score),
+                  (self.story("Alphabet calls Gemini code theft by hackers material", 5, source="Two"), score)]
+        out = compose.merge_events(cands, [])
+        theft = [s for s, _ in out if "Gemini" in s.title]
+        self.assertEqual(len(theft), 1)
+        self.assertEqual((theft[0].also_covered_by, theft[0].score, len(theft[0].article_ids)), (["Two"], 7, 2))
+        again = compose.merge_events(cands, ["Hackers steal Gemini source code in Christmas breach"])
+        self.assertFalse([s for s, _ in again if "Gemini" in s.title])
 
 
 class ComposeTests(unittest.TestCase):

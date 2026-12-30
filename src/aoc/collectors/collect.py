@@ -14,7 +14,7 @@ from typing import Any, Callable
 
 from ..db import utc_now_iso
 from ..processing.text import normalize_url, shorten
-from .feeds import FeedParseError, fetch_feed, parse_feed
+from .feeds import FeedParseError, fetch_source, parse_source
 
 SUMMARY_STORE_CHARS = 1500
 
@@ -103,7 +103,7 @@ def collect_all(
     now: datetime | None = None,
     progress: Callable[[SourceResult], None] | None = None,
     only: set[str] | None = None,
-    fetcher=fetch_feed,
+    fetcher=fetch_source,
 ) -> CollectSummary:
     now = now or datetime.now(timezone.utc)
     probe_feeds = probe_feeds or {}
@@ -146,7 +146,7 @@ def collect_all(
                 elif fetched.error:
                     res.error = fetched.error
                 else:
-                    items = parse_feed(fetched.body)
+                    items = parse_source(fetched.body, url)
                     res.total = len(items)
                     res.new = _insert_items(conn, row, items, now, cfg)
                     res.status = "ok"

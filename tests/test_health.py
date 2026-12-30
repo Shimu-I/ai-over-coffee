@@ -96,9 +96,9 @@ class CheckTests(HealthTestCase):
         self.conn.commit()
         self.assertIn("sources_failing", self.keys(self.check(), "warn"))
         self.conn.execute("UPDATE sources SET consecutive_failures=0, last_ok_at=?, last_new_item_at=? WHERE id='lab'",
-                          (iso(NOW - timedelta(hours=1)), iso(NOW - timedelta(days=20))))
+                          (iso(NOW - timedelta(hours=1)), iso(NOW - timedelta(days=60))))
         self.conn.execute("INSERT INTO collection_runs(source_id, started_at, finished_at, status) VALUES ('lab',?,?,'ok')",
-                          (iso(NOW - timedelta(days=30)), iso(NOW - timedelta(days=30))))
+                          (iso(NOW - timedelta(days=90)), iso(NOW - timedelta(days=90))))
         self.conn.commit()
         self.assertIn("sources_silent", self.keys(self.check(), "warn"))
 

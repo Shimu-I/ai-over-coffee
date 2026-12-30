@@ -4,32 +4,63 @@
 # feed_url: null means "no official feed known" - the probe will try to
 # discover one from the homepage instead of guessing.
 #
+# After a '#' in feed_url:  #ai  keeps only the AI stories of a general feed;
+#   sitemap.xml#/news/  reads the recent pages a site lists itself, when it has no feed.
+#
 # kind: company | research | industry
 # reliability: 1 (weak) .. 5 (primary source), used later by ranking.
 
 sources:
   # ---- company announcements ----
   - {id: openai,        name: "OpenAI",                kind: company,  reliability: 5, feed_url: "https://openai.com/news/rss.xml",                homepage: "https://openai.com/news/"}
-  - {id: anthropic,     name: "Anthropic",             kind: company,  reliability: 5, feed_url: null,                                             homepage: "https://www.anthropic.com/news"}
+  - {id: anthropic,     name: "Anthropic",             kind: company,  reliability: 5, feed_url: "https://www.anthropic.com/sitemap.xml#/news/", homepage: "https://www.anthropic.com/news"}
   - {id: deepmind,      name: "Google DeepMind",       kind: company,  reliability: 5, feed_url: "https://deepmind.google/blog/rss.xml",           homepage: "https://deepmind.google/discover/blog/"}
   - {id: google_ai,     name: "Google AI",             kind: company,  reliability: 5, feed_url: "https://blog.google/technology/ai/rss/",         homepage: "https://blog.google/technology/ai/"}
-  - {id: meta_ai,       name: "Meta AI",               kind: company,  reliability: 5, feed_url: null,                                             homepage: "https://ai.meta.com/blog/"}
+  - {id: meta_ai,       name: "Meta",               kind: company,  reliability: 5, feed_url: "https://about.fb.com/news/feed/#ai", homepage: "https://about.fb.com/news/"}
   - {id: msft_research, name: "Microsoft Research",    kind: company,  reliability: 5, feed_url: "https://www.microsoft.com/en-us/research/feed/", homepage: "https://www.microsoft.com/en-us/research/blog/"}
   - {id: nvidia,        name: "NVIDIA Blog",           kind: company,  reliability: 4, feed_url: "https://blogs.nvidia.com/feed/",                 homepage: "https://blogs.nvidia.com/"}
-  - {id: xai,           name: "xAI",                   kind: company,  reliability: 4, feed_url: null,                                             homepage: "https://x.ai/news"}
+  - {id: xai,           name: "xAI (SpaceXSI)",                   kind: company,  reliability: 4, feed_url: "https://spacexsi.com/sitemap.xml#/news/", homepage: "https://spacexsi.com/news"}
   - {id: mistral,       name: "Mistral AI",            kind: company,  reliability: 5, feed_url: "https://mistral.ai/rss.xml", homepage: "https://mistral.ai/news"}
-  - {id: deepseek,      name: "DeepSeek",              kind: company,  reliability: 5, feed_url: null,                                             homepage: "https://api-docs.deepseek.com/news/"}
+  - {id: deepseek,      name: "DeepSeek",              kind: company,  reliability: 5, feed_url: "https://api-docs.deepseek.com/sitemap.xml#/news/", homepage: "https://api-docs.deepseek.com/news/"}
   - {id: huggingface,   name: "Hugging Face Blog",     kind: company,  reliability: 4, feed_url: "https://huggingface.co/blog/feed.xml",           homepage: "https://huggingface.co/blog"}
   - {id: aws_ml,        name: "AWS Machine Learning",  kind: company,  reliability: 4, feed_url: "https://aws.amazon.com/blogs/machine-learning/feed/", homepage: "https://aws.amazon.com/blogs/machine-learning/"}
-  - {id: cohere,        name: "Cohere",                kind: company,  reliability: 4, feed_url: null,                                             homepage: "https://cohere.com/blog"}
+  - {id: cohere,        name: "Cohere",                kind: company,  reliability: 4, feed_url: "https://cohere.com/sitemap.xml#/blog/", homepage: "https://cohere.com/blog"}
+  - {id: nvidia_dev, name: "NVIDIA Developer", kind: company, reliability: 4, feed_url: "https://developer.nvidia.com/blog/feed", homepage: "https://developer.nvidia.com/blog"}
+  - {id: google_research, name: "Google Research", kind: company, reliability: 5, feed_url: "https://research.google/blog/rss/", homepage: "https://research.google/blog/"}
+  - {id: apple_ml, name: "Apple Machine Learning", kind: company, reliability: 4, feed_url: "https://machinelearning.apple.com/rss.xml", homepage: "https://machinelearning.apple.com/"}
+  - {id: amazon_science, name: "Amazon Science", kind: company, reliability: 4, feed_url: "https://www.amazon.science/index.rss", homepage: "https://www.amazon.science/"}
+  - {id: meta_eng, name: "Engineering at Meta", kind: company, reliability: 4, feed_url: "https://engineering.fb.com/feed/#ai", homepage: "https://engineering.fb.com/"}
 
   # ---- research ----
   - {id: arxiv_cs_ai,   name: "arXiv cs.AI",           kind: research, reliability: 4, feed_url: "https://rss.arxiv.org/rss/cs.AI",                homepage: "https://arxiv.org/list/cs.AI/recent"}
   - {id: arxiv_cs_lg,   name: "arXiv cs.LG",           kind: research, reliability: 4, feed_url: "https://rss.arxiv.org/rss/cs.LG",                homepage: "https://arxiv.org/list/cs.LG/recent"}
   - {id: arxiv_cs_cl,   name: "arXiv cs.CL",           kind: research, reliability: 4, feed_url: "https://rss.arxiv.org/rss/cs.CL",                homepage: "https://arxiv.org/list/cs.CL/recent"}
   - {id: hf_papers,     name: "Hugging Face Papers",   kind: research, reliability: 3, feed_url: "https://huggingface.co/api/daily_papers?limit=50", homepage: "https://huggingface.co/papers"}
+  - {id: arxiv_cs_cv, name: "arXiv cs.CV", kind: research, reliability: 4, feed_url: "https://rss.arxiv.org/rss/cs.CV", homepage: "https://arxiv.org/list/cs.CV/recent"}
+  - {id: arxiv_cs_ma, name: "arXiv cs.MA", kind: research, reliability: 4, feed_url: "https://rss.arxiv.org/rss/cs.MA", homepage: "https://arxiv.org/list/cs.MA/recent"}
+  - {id: arxiv_cs_ro, name: "arXiv cs.RO", kind: research, reliability: 4, feed_url: "https://rss.arxiv.org/rss/cs.RO", homepage: "https://arxiv.org/list/cs.RO/recent"}
+  - {id: arxiv_stat_ml, name: "arXiv stat.ML", kind: research, reliability: 4, feed_url: "https://rss.arxiv.org/rss/stat.ML", homepage: "https://arxiv.org/list/stat.ML/recent"}
+  - {id: bair, name: "Berkeley AI Research", kind: research, reliability: 5, feed_url: "https://bair.berkeley.edu/blog/feed.xml", homepage: "https://bair.berkeley.edu/blog/"}
 
   # ---- industry press ----
   - {id: techcrunch_ai, name: "TechCrunch AI",         kind: industry, reliability: 3, feed_url: "https://techcrunch.com/category/artificial-intelligence/feed/", homepage: "https://techcrunch.com/category/artificial-intelligence/"}
   - {id: verge_ai,      name: "The Verge AI",          kind: industry, reliability: 3, feed_url: "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", homepage: "https://www.theverge.com/ai-artificial-intelligence"}
   - {id: mit_tr_ai,     name: "MIT Technology Review AI", kind: industry, reliability: 4, feed_url: "https://www.technologyreview.com/topic/artificial-intelligence/feed", homepage: "https://www.technologyreview.com/topic/artificial-intelligence/"}
+  - {id: mit_news, name: "MIT News AI", kind: industry, reliability: 4, feed_url: "https://news.mit.edu/topic/mitartificial-intelligence2-rss.xml", homepage: "https://news.mit.edu/topic/artificial-intelligence2"}
+  - {id: decoder, name: "The Decoder", kind: industry, reliability: 3, feed_url: "https://the-decoder.com/feed/", homepage: "https://the-decoder.com/"}
+  - {id: marktechpost, name: "MarkTechPost", kind: industry, reliability: 2, feed_url: "https://www.marktechpost.com/feed/", homepage: "https://www.marktechpost.com/"}
+  - {id: wired_ai, name: "WIRED AI", kind: industry, reliability: 3, feed_url: "https://www.wired.com/feed/tag/ai/latest/rss", homepage: "https://www.wired.com/tag/artificial-intelligence/"}
+  - {id: ieee_ai, name: "IEEE Spectrum AI", kind: industry, reliability: 4, feed_url: "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss", homepage: "https://spectrum.ieee.org/topic/artificial-intelligence/"}
+  - {id: guardian_ai, name: "The Guardian AI", kind: industry, reliability: 3, feed_url: "https://www.theguardian.com/technology/artificialintelligenceai/rss", homepage: "https://www.theguardian.com/technology/artificialintelligenceai"}
+
+  # ---- news from the rest of the world ----
+  - {id: bbc_tech, name: "BBC Technology", kind: industry, reliability: 4, feed_url: "https://feeds.bbci.co.uk/news/technology/rss.xml#ai", homepage: "https://www.bbc.co.uk/news/technology"}
+  - {id: tnw, name: "The Next Web", kind: industry, reliability: 3, feed_url: "https://thenextweb.com/feed#ai", homepage: "https://thenextweb.com/"}
+  - {id: sifted, name: "Sifted", kind: industry, reliability: 3, feed_url: "https://sifted.eu/feed#ai", homepage: "https://sifted.eu/"}
+  - {id: scmp, name: "South China Morning Post", kind: industry, reliability: 3, feed_url: "https://www.scmp.com/rss/36/feed#ai", homepage: "https://www.scmp.com/tech"}
+  - {id: pandaily, name: "Pandaily", kind: industry, reliability: 3, feed_url: "https://pandaily.com/feed/#ai", homepage: "https://pandaily.com/"}
+  - {id: technode, name: "TechNode", kind: industry, reliability: 3, feed_url: "https://technode.com/feed/#ai", homepage: "https://technode.com/"}
+  - {id: aim, name: "Analytics India Magazine", kind: industry, reliability: 3, feed_url: "https://analyticsindiamag.com/feed/#ai", homepage: "https://analyticsindiamag.com/"}
+  - {id: koreatimes, name: "The Korea Times", kind: industry, reliability: 3, feed_url: "https://www.koreatimes.co.kr/www/rss/tech.xml#ai", homepage: "https://www.koreatimes.co.kr/"}
+  - {id: techcabal, name: "TechCabal", kind: industry, reliability: 3, feed_url: "https://techcabal.com/feed/#ai", homepage: "https://techcabal.com/"}
+  - {id: restofworld, name: "Rest of World", kind: industry, reliability: 4, feed_url: "https://restofworld.org/feed/latest/#ai", homepage: "https://restofworld.org/"}

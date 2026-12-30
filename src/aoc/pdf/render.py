@@ -22,7 +22,7 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import Flowable, Paragraph, Spacer
 
-from ..editorial.compose import Edition, Story
+from ..editorial.compose import TOPIC_NAMES, Edition, Story
 from ..processing.text import extractive_summary, shorten
 from .fonts import FontSet, sanitize
 
@@ -76,7 +76,9 @@ class Renderer:
 
     def meta(self, st: Story, size: float, name: Color = TEAL, rest: Color = MUTED) -> Paragraph:
         bits = [self.when(st.published)]
-        if st.also_covered_by:
+        if st.topic and (st.kind == "research" or st.topic != "ml"):
+            bits.append(TOPIC_NAMES[st.topic])
+        if st.also_covered_by and st.kind != "research":
             bits.append("also in " + ", ".join(st.also_covered_by[:2]))
         return self.para(
             f'<font name="{self.f.sans_bold}" color="{hexa(name)}">{escape(self.clean(st.source))}</font>'

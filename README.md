@@ -2,8 +2,8 @@
 
 *The AI world, one morning at a time.*
 
-A quiet, local system that collects AI and ML news from public RSS feeds into
-SQLite, picks what matters, and turns it into a five-page PDF each morning: the
+A quiet system that collects AI, machine learning and deep learning news and research from 44 public
+sources around the world into SQLite, picks what matters, and turns it into a five-page PDF each morning: the
 headlines, more stories, one idea explained, new research, and brainstorming
 questions about what you just read.
 
@@ -13,6 +13,14 @@ questions about what you just read.
 ![Front page of a sample edition](docs/images/sample-front-page.png)
 
 (The picture shows a sample edition with made-up stories.)
+
+## What it covers
+
+- **Labs and companies**: OpenAI, Anthropic, Google, Meta, xAI, DeepSeek, Mistral, Cohere, NVIDIA, Microsoft, Apple, Amazon, Hugging Face
+- **Research**: arXiv papers on computer vision, language models, agents, machine learning and robotics, plus Hugging Face's daily picks
+- **World press**: outlets covering the US, Europe, China, Korea, India and Africa
+
+Tap any story, paper or study item to open the original. Add or remove sources in [config/sources.yaml](config/sources.yaml).
 
 ## First run
 

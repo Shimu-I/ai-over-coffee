@@ -1,7 +1,9 @@
 import gzip
 import threading
 import unittest
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 from aoc.collectors import feeds
 
@@ -137,6 +139,54 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(item.published.isoformat(), "2026-12-30T00:00:00+00:00")
         with self.assertRaises(feeds.FeedParseError):
             feeds.parse_feed(b'[{"nope": 1}]')
+
+
+class SourceOptionTests(unittest.TestCase):
+    """The '#' options of config/sources.yaml."""
+
+    def test_general_feeds_keep_only_their_ai_stories(self):
+        rss = b"""<rss><channel>
+          <item><title>New AI model from Korea</title><link>https://x.test/1</link></item>
+          <item><title>Phone sales fall</title><link>https://x.test/2</link><description>One AI feature did not help.</description></item>
+          <item><title>Startup raises money</title><link>https://x.test/3</link><description>It trains language models for OpenAI rivals.</description></item>
+          <item><title>He said the rain would stay</title><link>https://x.test/4</link></item></channel></rss>"""
+        self.assertEqual([i.url[-1] for i in feeds.parse_source(rss, "https://x.test/feed#ai")], ["1", "3"])
+        self.assertEqual(len(feeds.parse_source(rss, "https://x.test/feed")), 4)
+
+    def test_a_site_without_a_feed_is_read_through_its_own_sitemap(self):
+        now = datetime(2026, 12, 30, tzinfo=timezone.utc)
+        site = "https://lab.test"
+        loc = "<url><loc>{}</loc>{}</url>"
+        pages = {
+            f"{site}/sitemap.xml": "<urlset>" + "".join([
+                loc.format(f"{site}/news/fresh", "<lastmod>2026-12-29</lastmod>"),
+                loc.format(f"{site}/news/edited-old-page", "<lastmod>2026-12-29</lastmod>"),
+                loc.format(f"{site}/news/undated", "<lastmod>2026-12-29</lastmod>"),
+                loc.format(f"{site}/news/news261228/", ""),
+                loc.format(f"{site}/news/ancient", "<lastmod>2024-01-01</lastmod>"),
+                loc.format(f"{site}/careers/job", "<lastmod>2026-12-29</lastmod>"),
+                loc.format("https://elsewhere.test/news/x", "<lastmod>2026-12-29</lastmod>")]) + "</urlset>",
+            f"{site}/news/fresh": '<meta property="og:title" content="Lab&#x27;s model | Lab"/><meta property="og:description" '
+                                  'content="It is new."/><meta property="article:published_time" content="2026-12-29T00:00:00Z"/>',
+            f"{site}/news/edited-old-page": '<meta property="og:title" content="Old"/>"datePublished":"2025-01-01"',
+            f"{site}/news/undated": '<meta property="og:title" content="No date"/>',
+            f"{site}/news/news261228/": '<meta property="og:title" content="Dated by address"/>',
+        }
+        asked = []
+
+        def fake(url, *a, **k):
+            asked.append(url)
+            return feeds.FetchResult(200, pages[url].encode(), "tag", None, None, 0.0)
+        with mock.patch.object(feeds, "fetch_feed", fake):
+            got = feeds.fetch_source(f"{site}/sitemap.xml#/news/", now=now)
+            wrong = feeds.fetch_source(f"{site}/sitemap.xml#/blog/", now=now)
+        items = {i.title: i for i in feeds.parse_source(got.body, f"{site}/sitemap.xml#/news/")}
+        self.assertEqual(set(items), {"Lab's model", "Old", "Dated by address"})
+        self.assertEqual(items["Old"].published.year, 2025)          # its real age, so it is not printed as news
+        self.assertEqual(items["Dated by address"].published.day, 28)
+        self.assertIsNone(got.etag)
+        self.assertNotIn(f"{site}/news/ancient", asked)
+        self.assertIn("no pages", wrong.error)
 
 
 if __name__ == "__main__":

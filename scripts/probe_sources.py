@@ -34,6 +34,7 @@ from urllib.parse import urljoin, urlparse
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from aoc.collectors.feeds import FeedParseError, fetch_source, parse_source  # noqa: E402
 from aoc.config import load_sources  # noqa: E402
 
 COMMON_PATHS = ["/feed", "/feed/", "/rss", "/rss.xml", "/feed.xml", "/atom.xml", "/index.xml"]
@@ -179,6 +180,27 @@ def _try_feed(url: str, result: dict, timeout: float) -> str:
     return "ok"
 
 
+def _try_index(url: str, result: dict, timeout: float) -> str:
+    """A site read through its own sitemap (see the '#' options in config/sources.yaml)."""
+    result["robots"] = robots_allows(url, timeout=timeout)
+    if result["robots"] is False:
+        return "blocked_by_robots"
+    got = fetch_source(url, timeout=timeout)
+    if got.error:
+        result["notes"].append(f"{url}: {got.error}")
+        return "unreachable" if got.status is None else "http_error"
+    try:
+        items = parse_source(got.body, url)
+    except FeedParseError as exc:
+        result["notes"].append(f"{url}: {exc}")
+        return "not_a_feed"
+    newest = max((i.published for i in items if i.published), default=None)
+    age = round((datetime.now(timezone.utc) - newest).total_seconds() / 3600, 1) if newest else None
+    result.update(feed_url=url, format="sitemap", entries=len(items),
+                  newest=newest.isoformat() if newest else None, age_hours=age)
+    return "ok"
+
+
 def probe_source(src: dict, sleep: float = 0.5, timeout: float = 15) -> dict:
     result = {
         "id": src["id"],
@@ -197,7 +219,7 @@ def probe_source(src: dict, sleep: float = 0.5, timeout: float = 15) -> dict:
     }
     declared = src.get("feed_url")
     if declared:
-        outcome = _try_feed(declared, result, timeout)
+        outcome = (_try_index if "#/" in declared else _try_feed)(declared, result, timeout)
         if outcome == "ok":
             result["status"] = "ok"
             return result

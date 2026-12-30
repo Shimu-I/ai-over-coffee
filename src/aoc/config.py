@@ -40,7 +40,7 @@ DEFAULTS: dict[str, Any] = {
         "workers": 8,
         "timeout_seconds": 12,
         "retries": 1,
-        "max_items_per_feed": 80,
+        "max_items_per_feed": 150,
         "max_age_days": 14,
     },
     "edition": {

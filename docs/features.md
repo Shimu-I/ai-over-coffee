@@ -14,9 +14,13 @@ Exactly five A4 pages, every day:
 A quiet news day says so instead of padding. Tap any story, paper or study item to open the original.
 
 ## Choosing and trusting
-- About twenty public feeds (company blogs, arXiv, industry press); sources without a feed are
-  reported, never scraped.
-- Near-identical stories merge into one that credits the other outlets.
+- 44 public sources from around the world: labs and companies (OpenAI, Anthropic, Google, Meta, xAI, DeepSeek,
+  Mistral, NVIDIA and more), arXiv (AI, learning, language, vision, agents, robotics), and press from the US,
+  Europe, China, Korea, India and Africa.
+- A lab without a feed is read through its own public sitemap: title, description and date of recent pages only.
+- The same news told by several outlets becomes one story that credits the others and ranks higher.
+- Every day there is one: a paper each on computer vision, LLMs, agents and machine learning, and news on NVIDIA,
+  a frontier lab, and the world outside the US.
 - Scored by source reliability, freshness, multi-outlet coverage and topic; promotional,
   clickbait and speculative items are penalised.
 - A printed story never appears again, nor do follow-ups to it.

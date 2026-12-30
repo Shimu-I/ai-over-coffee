@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Callable
 
 from ..learning import library as lib
-from ..processing.dedupe import Item, cluster
+from ..processing.dedupe import Item, cluster, event_pairs
 from ..processing.text import extractive_summary, shorten, usable_summary
 from ..ranking.score import eligible_for_headlines, score_story
 
@@ -27,6 +28,8 @@ class Story:
     article_ids: list[int] = field(default_factory=list)
     also_covered_by: list[str] = field(default_factory=list)
     author: str = ""
+    world: bool = False            # news from outside the US
+    topic: str = ""                # vision | agents | robotics | llm | ml, see topic_of
     theme: str = "industry"        # which "why it matters" and brainstorming group it belongs to
 
 
@@ -118,6 +121,103 @@ def pick_varied(stories: list[Story], n: int, per_source: int = 2) -> list[Story
     return sorted((first + waiting)[:n], key=lambda s: -s.score)
 
 
+# The first pattern that matches the headline decides; the abstract is asked only if none does.
+TOPICS = [
+    ("robotics", "Robotics", r"robot\w*|humanoids?|embodied|vlas?|vision-language-action|manipulation|autonomous (?:driving|vehicles?)|robotaxis?"),
+    ("agents", "Agents", r"agents?|agentic|multi-agent|tool[- ]use|tool[- ]calling|computer use"),
+    ("vision", "Computer vision", r"vision|visual\w*|images?|videos?|3d|segmentation|object detection|pixels?|gaussian splatting|"
+                                  r"vlms?|multimodal|text-to-image|point clouds?|ocr|camera"),
+    ("llm", "LLMs", r"llms?|language models?|gpt\S*|claude|gemini|chatgpt|transformers?|prompt\w*|tokens?|tokeni[sz]\w*|chatbots?"),
+]
+TOPIC_NAMES = {key: name for key, name, _ in TOPICS} | {"ml": "Machine learning"}
+FEED_TOPIC = {"arxiv_cs_cv": "vision", "arxiv_cs_ma": "agents", "arxiv_cs_ro": "robotics", "arxiv_cs_cl": "llm"}
+RESEARCH_TOPICS = ("vision", "llm", "agents", "ml")        # each gets a paper every day there is one
+
+NVIDIA = re.compile(r"\bnvidia\b", re.I)
+FRONTIER = re.compile(r"\b(?:openai|chatgpt|anthropic|claude|deepmind|gemini|meta ai|llama|xai|spacexsi|grok|mistral|deepseek|qwen|cohere)\b", re.I)
+WORLD = re.compile(r"\b(?:chin(?:a|ese)|india\w*|japan\w*|korea\w*|taiwan\w*|singapore\w*|bangladesh\w*|africa\w*|nigeria\w*|"
+                   r"europe\w*|eu|uk|brit(?:ain|ish)|french|france|german\w*|gulf|uae|saudi|brazil\w*|alibaba|tencent|baidu|bytedance|"
+                   r"huawei|samsung|deepseek|qwen|moonshot|zhipu|mistral)\b", re.I)
+WORLD_SOURCES = {"scmp", "pandaily", "technode", "aim", "koreatimes", "techcabal", "restofworld", "sifted"}
+
+
+def topic_of(title: str, summary: str, source_ids: set[str]) -> str:
+    for text in (title, summary[:300]):
+        for key, _, pat in TOPICS:
+            if re.search(rf"\b(?:{pat})\b", text, re.I):
+                return key
+    return next((FEED_TOPIC[s] for s in sorted(source_ids) if s in FEED_TOPIC), "ml")
+
+
+def pick_research(stories: list[Story], n: int) -> list[Story]:
+    """The best paper of each main topic first, then the best of the rest."""
+    ranked = sorted(stories, key=lambda s: -s.score)
+    chosen = [s for t in RESEARCH_TOPICS if (s := next((x for x in ranked if x.topic == t), None))][:n]
+    return sorted(chosen + [s for s in ranked if s not in chosen][: n - len(chosen)], key=lambda s: -s.score)
+
+
+EVENT_MIN_TEXTS = 25      # rare words can only be told from common ones when there is enough to read
+FOLLOW_UP = 0.25          # this close to something already printed means it is the same news again
+
+
+def merge_events(cands: list[tuple[Story, Any]], printed: list[str]) -> list[tuple[Story, Any]]:
+    """Outlets word the same news differently. Keep the best telling of each event, credit the others,
+    and lift it: news that several newsrooms picked up matters more."""
+    if len(cands) < EVENT_MIN_TEXTS:
+        return cands
+    cands = sorted(cands, key=lambda c: -c[0].score)
+    n = len(cands)
+    parent = list(range(n))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            i = parent[i]
+        return i
+    repeats = set()
+    for i, j, sim in event_pairs([f"{s.title} {s.summary[:300]}" for s, _ in cands] + printed):
+        if i >= n:
+            continue
+        if j >= n:
+            if sim >= FOLLOW_UP:
+                repeats.add(i)
+        elif cands[i][0].source != cands[j][0].source:
+            a, b = sorted((find(i), find(j)))
+            parent[b] = a
+    out = []
+    for i, (story, sc) in enumerate(cands):
+        if find(i) != i:
+            continue
+        group = [k for k in range(n) if find(k) == i]
+        if repeats & set(group):
+            continue
+        others = {cands[k][0].source for k in group} | {x for k in group for x in cands[k][0].also_covered_by}
+        before = min(len(story.also_covered_by), 3)
+        story.also_covered_by = sorted(others - {story.source})
+        lift = min(len(story.also_covered_by), 3) - before
+        story.score = round(story.score + lift, 3)
+        sc.total, sc.parts["coverage"] = story.score, sc.parts["coverage"] + lift
+        story.article_ids = [a for k in group for a in cands[k][0].article_ids]
+        out.append((story, sc))
+    return out
+
+
+def reserve(chosen: list[Story], pool: list[Story], shown: list[Story], wanted: list[Callable[[Story], bool]]) -> list[Story]:
+    """Make room for a wanted subject that is missing from the paper, if the day has a story on it.
+    It takes the place of the weakest choice that no other wanted subject depends on."""
+    chosen = list(chosen)
+    for want in wanted:
+        if any(want(s) for s in shown + chosen):
+            continue
+        extra = next((s for s in sorted(pool, key=lambda s: -s.score) if want(s) and s not in chosen), None)
+        if not extra:
+            continue
+        spare = [s for s in chosen if not any(w(s) and sum(map(w, shown + chosen)) == 1 for w in wanted)]
+        if spare:
+            chosen.remove(min(spare, key=lambda s: s.score))
+            chosen.append(extra)
+    return sorted(chosen, key=lambda s: -s.score)
+
+
 def _parse_iso(value: str | None) -> datetime | None:
     if not value:
         return None
@@ -179,15 +279,18 @@ def select_stories(conn: sqlite3.Connection, cfg: dict[str, Any], now: datetime 
             article_ids=[m["id"] for m in members],
             also_covered_by=sorted(names[s] for s in src_ids if names.get(s) and s != lead["source_id"]),
             author=lead["author"] or "", theme=theme_of(kind, sc.positive_hits),
+            topic=topic_of(lead["title"], text, src_ids), world=bool(src_ids & WORLD_SOURCES or WORLD.search(lead["title"])),
         )
         candidates.append((story, sc))
 
     min_score = float(ed["headlines_min_score"])
-    news = [(s, sc) for s, sc in candidates if s.kind != "research"]
+    printed = [f"{r['title']} {usable_summary(r['title'], r['summary'] or '')[:300]}" for r in rows
+               if r["used_in_edition"] and r["source_kind"] != "research"]
+    news = merge_events([(s, sc) for s, sc in candidates if s.kind != "research" and not sc.strong_negative], printed)
     heads = pick_varied([s for s, sc in news if eligible_for_headlines(sc, min_score)], int(ed["headlines_max"]))
     head_ids = {id(s) for s in heads}
-    research = sorted([s for s, sc in candidates if s.kind == "research" and not sc.strong_negative],
-                      key=lambda s: -s.score)[: int(ed["research_max"])]
+    research = pick_research([s for s, sc in candidates if s.kind == "research" and not sc.strong_negative],
+                             int(ed["research_max"]))
     runners_up = [s for s, sc in news if id(s) not in head_ids and sc.positive_hits
                   and not sc.strong_negative and sc.total >= min_score - 1.5]
     if heads and len(heads) < int(ed["headlines_max"]):
@@ -196,6 +299,13 @@ def select_stories(conn: sqlite3.Connection, cfg: dict[str, Any], now: datetime 
         heads += extra
         runners_up = [s for s in runners_up if s not in extra]
     also = pick_varied(runners_up, int(ed["also_max"]))
+    also = reserve(also, runners_up, heads, [
+        lambda s: bool(NVIDIA.search(s.title)) or s.source.startswith("NVIDIA"),
+        lambda s: bool(FRONTIER.search(f"{s.source} {s.title}")),
+        lambda s: s.world,
+        lambda s: s.topic == "vision",
+        lambda s: s.topic == "agents",
+    ])
     fresh = [r for r in rows if (t := _parse_iso(r["published_at"]) or _parse_iso(r["fetched_at"])) and now - t <= lookback]
     return Selection(heads, research, also, len(fresh), Counter(r["source_name"] for r in fresh).most_common())
 
