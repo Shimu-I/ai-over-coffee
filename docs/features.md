@@ -14,7 +14,7 @@ Exactly five A4 pages, every day:
 A quiet news day says so instead of padding. Tap any story, paper or study item to open the original.
 
 ## Choosing and trusting
-- 44 public sources from around the world: labs and companies (OpenAI, Anthropic, Google, Meta, xAI, DeepSeek,
+- 46 public sources from around the world: labs and companies (OpenAI, Anthropic, Google, Meta, xAI, DeepSeek,
   Mistral, NVIDIA and more), arXiv (AI, learning, language, vision, agents, robotics), and press from the US,
   Europe, China, Korea, India and Africa.
 - A lab without a feed is read through its own public sitemap: title, description and date of recent pages only.

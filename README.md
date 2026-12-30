@@ -23,7 +23,7 @@ The stories in these pictures are made up.
 
 ## Project summary
 
-AI Over Coffee reads 44 public sources from around the world every morning, picks the AI news and research
+AI Over Coffee reads 46 public sources from around the world every morning, picks the AI news and research
 that matter, and emails them as a designed five-page PDF. It runs on free services with nobody watching over it
 and no computer left on. An optional private notebook saves your answers and what you read, and reports back
 each week and month.

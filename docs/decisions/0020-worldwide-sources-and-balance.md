@@ -6,7 +6,7 @@
   agents, the big frontier companies and NVIDIA
 
 ## Decision
-- 44 sources. `#ai` after a feed address keeps only the AI stories of a general news feed.
+- 46 sources. `#ai` after a feed address keeps only the AI stories of a general news feed.
 - A lab without a feed is read through its own sitemap (`sitemap.xml#/news/`): the title, description and date of at
   most ten recent pages. A page without its own date is ignored, because it may be old and only edited.
 - Sources whose robots.txt says no are left out, such as The Register and Google News. Meta comes from its newsroom,
