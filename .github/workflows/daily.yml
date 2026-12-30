@@ -1,0 +1,86 @@
+# Builds the paper every morning on GitHub's free runners, so no computer of yours has to be on.
+# The PDF is kept for 90 days as a run artifact; `scripts/aoc sync` downloads it to your machine.
+# This repository is public, so anyone signed in to GitHub can download those PDFs too.
+#
+# Optional email: add the repository secrets AOC_SMTP_USER and AOC_SMTP_PASSWORD (a Gmail App
+# Password), and AOC_MAIL_TO if the paper should go to a different address.
+name: Daily edition
+
+on:
+  schedule:
+    - cron: "17 0 * * *"     # 06:17 in Dhaka
+    - cron: "17 3 * * *"     # second and third chance: these do nothing if today's paper exists
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build again even if today's edition exists
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: daily-edition
+  cancel-in-progress: false
+
+jobs:
+  brew:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Is today's edition already there?
+        id: today
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          day=$(TZ=Asia/Dhaka date +%F)
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=edition-$day" --jq .total_count)
+          if [ "$count" -gt 0 ] && [ "$FORCE" != "true" ]; then build=false; else build=true; fi
+          echo "day=$day" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Edition $day: build=$build" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v7
+        if: steps.today.outputs.build == 'true'
+      - uses: actions/setup-python@v7
+        if: steps.today.outputs.build == 'true'
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install
+        if: steps.today.outputs.build == 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation
+          python -m pip install -r requirements.txt
+      - name: Fetch the story history, so nothing is printed twice
+        if: steps.today.outputs.build == 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: data/aoc.db
+          key: aoc-db-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: aoc-db-
+      - name: Brew
+        if: steps.today.outputs.build == 'true'
+        env:
+          AOC_SMTP_USER: ${{ secrets.AOC_SMTP_USER }}
+          AOC_SMTP_PASSWORD: ${{ secrets.AOC_SMTP_PASSWORD }}
+          AOC_MAIL_TO: ${{ secrets.AOC_MAIL_TO || secrets.AOC_SMTP_USER }}
+        run: |
+          if [ -n "$AOC_SMTP_PASSWORD" ]; then scripts/aoc daily; else scripts/aoc daily --no-send; fi
+      - name: Keep the PDF
+        if: ${{ !cancelled() && steps.today.outputs.build == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: edition-${{ steps.today.outputs.day }}
+          path: output/AI-Over-Coffee-*.pdf
+          retention-days: 90
+          if-no-files-found: error
+      - name: Save the story history
+        if: ${{ !cancelled() && steps.today.outputs.build == 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: data/aoc.db
+          key: aoc-db-${{ github.run_id }}-${{ github.run_attempt }}

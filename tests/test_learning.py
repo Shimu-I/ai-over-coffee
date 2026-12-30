@@ -2,7 +2,6 @@ import unittest
 from datetime import date
 
 from aoc.learning import library as lib
-from aoc.learning import puzzle as pz
 
 LEARNING = lib.load_learning()
 D = date(2026, 11, 25)
@@ -11,7 +10,7 @@ D = date(2026, 11, 25)
 class LibraryTests(unittest.TestCase):
     def test_shipped_library_is_valid_and_rich_enough(self):
         self.assertGreaterEqual(len(LEARNING.concepts), 16)
-        self.assertGreaterEqual(len(LEARNING.quiz), 10)
+        self.assertGreaterEqual(sum(map(len, LEARNING.brainstorm.values())), 25)
         self.assertGreaterEqual(len(LEARNING.habits), 14)
         self.assertGreaterEqual(len([c for c in LEARNING.concepts if c.foundation]), 6)
         urls = [r.url for c in LEARNING.concepts for r in c.resources]
@@ -23,7 +22,7 @@ class LibraryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             lib.validate(good)
         good = lib.load_learning()
-        good.puzzle_words.append("TOOLONGWORDHERE")
+        good.brainstorm["model"].append("This is not a question.")
         with self.assertRaises(ValueError):
             lib.validate(good)
 
@@ -62,54 +61,25 @@ class LibraryTests(unittest.TestCase):
         self.assertTrue(todo[0].startswith("Read the original: Acme releases Orion"))
         self.assertTrue(any("Skim the abstract" in t for t in todo))
 
-    def test_quiz_pick_is_deterministic(self):
-        self.assertEqual(lib.pick_quiz(LEARNING.quiz, D), lib.pick_quiz(LEARNING.quiz, D))
-        self.assertEqual(len(lib.pick_quiz(LEARNING.quiz, D, 3)), 3)
+    def ask(self, heads, papers=(), day=D):
+        return lib.brainstorm(list(heads), list(papers), LEARNING.concepts[0], LEARNING.brainstorm, day)
 
+    def test_brainstorm_asks_about_what_was_printed(self):
+        qs = self.ask([("Acme opens Orion", "open"), ("New chip", "compute"), ("New law", "policy")], [("Paper X", "research")])
+        self.assertEqual(len(qs), 6)
+        self.assertEqual([q.about for q in qs[:4]], ["Acme opens Orion", "New chip", "New law", "Paper X"])
+        self.assertIn(qs[0].text, LEARNING.brainstorm["open"])
+        self.assertEqual(qs[4].about, LEARNING.concepts[0].name)
+        self.assertEqual(qs[5].about, "Acme opens Orion + New chip")
+        self.assertTrue(all(q.text.endswith("?") for q in qs))
 
-class PuzzleTests(unittest.TestCase):
-    TITLES = ["Acme releases open-weights reasoning model Orion", "Gemini gets faster inference on new chips"]
-
-    def test_every_listed_word_is_really_in_the_grid(self):
-        p = pz.make_puzzle(self.TITLES, LEARNING.puzzle_words, seed=D.toordinal())
-        self.assertGreaterEqual(len(p.words), 6)
-        self.assertEqual(len(p.grid), 12)
-        for w in p.words:
-            self.assertTrue(pz.find_word(p, w), w)
-            r, c, dr, dc = p.placements[w]
-            self.assertEqual("".join(p.grid[r + dr * i][c + dc * i] for i in range(len(w))), w)
-
-    def test_deterministic_per_seed_and_different_across_seeds(self):
-        a = pz.make_puzzle(self.TITLES, LEARNING.puzzle_words, seed=5)
-        b = pz.make_puzzle(self.TITLES, LEARNING.puzzle_words, seed=5)
-        c = pz.make_puzzle(self.TITLES, LEARNING.puzzle_words, seed=6)
-        self.assertEqual(a.grid, b.grid)
-        self.assertNotEqual(a.grid, c.grid)
-
-    def test_words_avoid_blocklist_and_overlaps(self):
-        words = pz.pick_words(["Models killed it: Gemini ORION releases", "Death of benchmark?"],
-                              LEARNING.puzzle_words, seed=1)
-        for bad in pz.BLOCKLIST:
-            self.assertNotIn(bad, words)
-        for a in words:
-            for b in words:
-                if a != b:
-                    self.assertNotIn(a, b)
-
-    def test_news_words_can_appear_in_the_puzzle(self):
-        seen = set()
-        for seed in range(30):
-            seen |= set(pz.pick_words(["Gemini ORION releases"], LEARNING.puzzle_words, seed))
-        self.assertTrue({"GEMINI", "ORION"} & seen)
-
-    def test_works_with_no_headlines(self):
-        p = pz.make_puzzle([], LEARNING.puzzle_words, seed=3)
-        self.assertGreaterEqual(len(p.words), 6)
-        self.assertEqual(len(p.key()), len(p.words))
-
-    def test_non_ascii_titles_do_not_crash(self):
-        p = pz.make_puzzle(["Café Ünïcode 日本語 モデル released"], LEARNING.puzzle_words, seed=2)
-        self.assertTrue(p.words)
+    def test_brainstorm_is_six_distinct_questions_on_any_day(self):
+        for n in range(40):
+            for heads in ([], [("A", "model")], [("A", "model"), ("B", "model"), ("C", "model")]):
+                day = date.fromordinal(D.toordinal() + n)
+                qs = self.ask(heads, day=day)
+                self.assertEqual(len({q.text for q in qs}), 6)
+                self.assertEqual(qs, self.ask(heads, day=day))
 
 
 if __name__ == "__main__":

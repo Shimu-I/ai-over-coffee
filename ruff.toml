@@ -1,0 +1,9 @@
+line-length = 140
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "B", "UP"]
+ignore = [
+    "E501", "E701", "E702", "E731", "E741",   # long feed strings and compact one-line helpers are deliberate
+    "UP017", "UP035", "B905",
+]

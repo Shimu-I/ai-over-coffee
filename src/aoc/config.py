@@ -47,9 +47,13 @@ DEFAULTS: dict[str, Any] = {
         "lookback_hours": 48,
         "headlines_max": 5,
         "headlines_min_score": 5.0,
-        "research_max": 3,
-        "also_max": 6,
+        "research_max": 5,
+        "also_max": 8,
         "summary_chars": 420,
+    },
+    "cloud": {
+        "repo": None,                                 # owner/name; None = read it from the git remote
+        "folder": "~/Documents/AI Over Coffee",       # where `aoc sync` keeps the PDFs
     },
     "email": {
         "subject_prefix": "AI Over Coffee",

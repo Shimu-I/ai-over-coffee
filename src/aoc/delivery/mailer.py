@@ -27,7 +27,7 @@ class MailSettings:
     recipients: list[str]
 
     @classmethod
-    def from_env(cls, env: Mapping[str, str] | None = None) -> "MailSettings":
+    def from_env(cls, env: Mapping[str, str] | None = None) -> MailSettings:
         env = os.environ if env is None else env
         user = env.get("AOC_SMTP_USER", "").strip()
         port_text = env.get("AOC_SMTP_PORT", "").strip() or "587"
@@ -66,15 +66,11 @@ class SendResult:
     permanent: bool = False
 
 
-def build_message(settings: MailSettings, pdf_path: Path, subject: str, body: str) -> EmailMessage:
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = settings.sender
-    msg["To"] = ", ".join(settings.recipients)
-    msg["Date"] = formatdate(localtime=True)
-    domain = settings.sender.split("@")[-1] if "@" in settings.sender else "localhost"
-    msg["Message-ID"] = make_msgid(domain=domain)
-    msg.set_content(body)
+def build_message(settings: MailSettings, pdf_path: Path, subject: str, body: str,
+                  html: str | None = None) -> EmailMessage:
+    msg = build_plain_message(settings, subject, body)
+    if html:
+        msg.add_alternative(html, subtype="html")
     msg.add_attachment(pdf_path.read_bytes(), maintype="application", subtype="pdf", filename=pdf_path.name)
     return msg
 
@@ -142,7 +138,7 @@ def send_email(
 
 
 def build_plain_message(settings: MailSettings, subject: str, body: str) -> EmailMessage:
-    """A short text-only email (used for health alerts)."""
+    """A text-only email: health alerts as they are, editions before the PDF and HTML are added."""
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = settings.sender

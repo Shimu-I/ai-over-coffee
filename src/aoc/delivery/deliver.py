@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from typing import Any, Callable
 
 from ..db import utc_now_iso
 from .mailer import MailSettings, build_message, connect, send_email
+from .template import html_body
 
 
 @dataclass
@@ -30,12 +32,14 @@ def _subject(cfg: dict[str, Any], key: str, kind: str) -> str:
     return f"{prefix} - {key}"
 
 
-def default_body(kind: str, headlines: list[str] | None = None) -> str:
+def default_body(kind: str, headlines: list[str] | None = None, question: str = "") -> str:
     lines = ["Good morning!", "", "Your edition is attached as a PDF.", ""]
     if kind == "sample":
         lines += ["This is a SAMPLE built from made-up test data, sent to check that the PDF and email work.", ""]
     if headlines:
         lines += ["On the front page today:"] + [f"  - {h}" for h in headlines[:5]] + [""]
+    if question:
+        lines += ["To think over:", f"  {question}", ""]
     lines += ["Scan the QR codes in the PDF to read the original sources.", "", "AI Over Coffee",
               "The AI world, one morning at a time."]
     return "\n".join(lines)
@@ -63,8 +67,14 @@ def deliver_edition(
         return DeliverResult(key, "blocked", "Email is not set up yet (missing: " + ", ".join(missing) + "). Run: scripts/aoc setup",
                              permanent=True)
 
+    digest = json.loads(row["digest"]) if row["digest"] else None      # editions built before schema v3 have none
+    html = None
+    if digest:
+        headlines = headlines or [h["title"] for h in digest["headlines"]]
+        html = html_body(digest, row["kind"], cfg["publication"]["name"], cfg["publication"]["tagline"])
+    question = ((digest or {}).get("question") or {}).get("text", "")
     msg = build_message(settings, Path(row["pdf_path"]), _subject(cfg, key, row["kind"]),
-                        default_body(row["kind"], headlines))
+                        default_body(row["kind"], headlines, question), html)
     retry_cfg = cfg["email"]
     res = send_email(settings, msg, retries=int(retry_cfg["retries"]),
                      delays=tuple(float(d) for d in retry_cfg["retry_delays_seconds"]),

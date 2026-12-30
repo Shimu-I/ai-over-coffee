@@ -6,6 +6,7 @@ from pathlib import Path
 
 from aoc import db
 from aoc.config import load_config
+from aoc.delivery.template import html_body
 from aoc.delivery import deliver, mailer
 from aoc.delivery.mailer import MailSettings
 
@@ -210,6 +211,26 @@ class DeliverTests(unittest.TestCase):
         self.assertEqual(deliver._subject(CFG, "2026-11-25", "real"), "AI Over Coffee - 2026-11-25")
         self.assertIn("SAMPLE", deliver._subject(CFG, "sample-x", "sample"))
         self.assertIn("preview", deliver._subject(CFG, "preview-x", "preview"))
+
+
+class TemplateTests(unittest.TestCase):
+    DIGEST = {"date": "Wednesday, 30 December 2026", "issue": 3,
+              "headlines": [{"title": "<b>Bold</b> & co", "source": "Lab", "url": "https://x.test/?a=1&b=2", "summary": "It <i>works</i>."},
+                            {"title": "Second", "source": "Press", "url": "javascript:alert(1)", "summary": ""}],
+              "concept": {"name": "Agents", "what": "A loop."}, "question": {"text": "What next?", "about": "Second"}}
+
+    def test_feed_text_is_escaped_and_only_web_links_survive(self):
+        html = html_body(self.DIGEST, "real", "AI Over Coffee", "tagline")
+        self.assertIn("&lt;b&gt;Bold&lt;/b&gt; &amp; co", html)
+        self.assertNotIn("<i>works", html)
+        self.assertNotIn("javascript:", html)
+        self.assertNotIn("<img", html)
+        for needle in ("Issue No. 3", "Agents", "What next?", "attached as a PDF"):
+            self.assertIn(needle, html)
+
+    def test_quiet_day_email(self):
+        html = html_body({**self.DIGEST, "headlines": []}, "real", "AI Over Coffee", "tagline")
+        self.assertIn("A quiet news day.", html)
 
 
 if __name__ == "__main__":

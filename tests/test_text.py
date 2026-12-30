@@ -52,6 +52,21 @@ class TextTests(unittest.TestCase):
         self.assertIsNone(text.parse_date("not a date"))
         self.assertIsNone(text.parse_date(""))
 
+    def test_closing_quotes_survive_and_cut_off_sentences_do_not(self):
+        t = text.extractive_summary('Critics described the inspection feature as "spyware." The company then removed the whole module, among')
+        self.assertEqual(t, 'Critics described the inspection feature as "spyware."')
+        self.assertEqual(text.extractive_summary("The chipmaker has invested in neoclouds such as Volta, and"),
+                         "The chipmaker has invested in neoclouds such as Volta, and…")
+
+    def test_picture_captions_are_recognised_and_real_summaries_are_not(self):
+        for cap in ("Animated 2026 roundup banner cycling headlines across nine topics",
+                    "Gemini Titanium logo on a metallic blue background",
+                    "Curved arc highlighting models above cards for Gemini Titanium on light blue."):
+            self.assertTrue(text.is_image_caption(cap), cap)
+        for real in ("The new image model is available in the API today.", "We release an open-weights model for code.",
+                     "Researchers trained a picture classifier on satellite data and found three new sites."):
+            self.assertFalse(text.is_image_caption(real), real)
+
 
 if __name__ == "__main__":
     unittest.main()

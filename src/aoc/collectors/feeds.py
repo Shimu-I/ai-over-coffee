@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import html
+import json
 import os
 import re
 import time
@@ -98,7 +99,30 @@ def _atom_link(el: ET.Element) -> str:
     return best
 
 
+def _parse_daily_papers(body: bytes) -> list[FeedItem]:
+    """Hugging Face's public daily-papers list (JSON). Links point at arXiv, so a paper that is also
+    in an arXiv feed becomes one story seen by two sources, which lifts it in the ranking."""
+    try:
+        rows = json.loads(body)
+        items = []
+        for row in rows:
+            paper = row["paper"]
+            pid, title = str(paper["id"]), clean_text(paper.get("title") or row.get("title"))
+            if not title or not re.fullmatch(r"\d{4}\.\d{4,5}", pid):
+                continue
+            authors = [a.get("name", "") for a in paper.get("authors") or [] if a.get("name")]
+            items.append(FeedItem(
+                title=title, url=f"https://arxiv.org/abs/{pid}", summary=clean_text(paper.get("summary")),
+                author=", ".join(authors[:3]) + (" et al." if len(authors) > 3 else ""),
+                published=parse_date(paper.get("submittedOnDailyAt") or row.get("publishedAt"))))
+        return items
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise FeedParseError(f"not a daily-papers list: {exc}") from exc
+
+
 def parse_feed(body: bytes) -> list[FeedItem]:
+    if body.lstrip()[:1] == b"[":
+        return _parse_daily_papers(body)
     root = _to_root(body)
     kind = _local(root.tag)
     if kind not in ("rss", "rdf", "feed"):

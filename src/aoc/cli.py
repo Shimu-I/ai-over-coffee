@@ -252,7 +252,7 @@ def _print_run(report) -> None:
     print(mark({0: "Done.", 1: "Temporary trouble; it will try again.", 3: "Needs your attention."}.get(report.exit_code, "Failed.")))
 
 
-def _run_job(name: str) -> int:
+def _run_job(name: str, **kw) -> int:
     from .runner import run_daily, run_lock, run_tick
     root, cfg, conn = _open_db()
     load_env(root)
@@ -261,19 +261,37 @@ def _run_job(name: str) -> int:
             print(ui.warn("Another AI Over Coffee job is running right now, so this one did nothing."))
             conn.close()
             return 0
-        report = (run_daily if name == "daily" else run_tick)(conn, cfg, root)
+        report = (run_daily if name == "daily" else run_tick)(conn, cfg, root, **kw)
     _print_run(report)
     conn.close()
     return report.exit_code
 
 
-def cmd_daily(_a: argparse.Namespace) -> int: return _run_job("daily")
+def cmd_daily(args: argparse.Namespace) -> int: return _run_job("daily", send=not args.no_send)
 def cmd_tick(_a: argparse.Namespace) -> int: return _run_job("tick")
+
+
+def cmd_sync(_a: argparse.Namespace) -> int:
+    from .cloud import sync
+    root = project_root()
+    res = sync(load_config(root), root)
+    print((ui.ok if res.ok else ui.warn)(res.message))
+    return 0 if res.ok else 1
 
 
 def cmd_health(args: argparse.Namespace) -> int:
     from . import scheduler
     from .monitoring.health import format_report, notify_if_needed, run_health
+    if scheduler.cloud_mode():
+        from .cloud import check
+        root = project_root()
+        print(ui.banner("Health check (cloud mode)"))
+        problems = check(load_config(root), root)
+        for p in problems:
+            print(ui.warn(p))
+        if not problems:
+            print(ui.ok("The daily cloud run is on and your PDFs are up to date."))
+        return 2 if problems else 0
     root, cfg, conn = _open_db()
     load_env(root)
     report = run_health(conn, cfg, root, scheduler_state=scheduler.timers_state())
@@ -298,25 +316,30 @@ def cmd_schedule(args: argparse.Namespace) -> int:
     root = project_root()
     cfg = load_config(root)
     if args.action == "install":
-        res = scheduler.install(cfg, root, dry_run=args.dry_run, enable_linger=args.enable_linger)
+        res = scheduler.install(cfg, root, dry_run=args.dry_run, enable_linger=args.enable_linger,
+                                jobs=scheduler.CLOUD_JOBS if args.cloud else scheduler.JOBS)
         for line in res.lines:
             print(line)
         if res.ok and not args.dry_run:
-            print("\n" + ui.ok("The paper will now brew itself every morning.") + "  Check anytime: scripts/aoc schedule status")
+            print("\n" + ui.ok("New editions will arrive here by themselves." if args.cloud
+                                 else "The paper will now brew itself every morning.") + "  Check anytime: scripts/aoc schedule status")
         return 0 if res.ok else 1
     if args.action == "uninstall":
         res = scheduler.uninstall()
         for line in res.lines:
             print(ui.ok(line))
         return 0
-    state = scheduler.timers_state()
+    jobs = scheduler.installed_jobs()
+    state = scheduler.timers_state(jobs=jobs)
     if state == "unavailable":
         print(ui.warn("systemd user services are not available in this session."))
         return 1
     print(ui.banner("Schedule"))
-    for row in scheduler.status():
+    for row in scheduler.status(jobs=jobs):
         print(f"  {row['job']:<7} {row['enabled']:<14} {row['active']:<9} next: {row['next']:<34} last: {row['last_trigger']}")
         print(ui.dim(f"          last result: {row['last_result']} (exit {row['last_exit']})"))
+    if jobs == scheduler.CLOUD_JOBS:
+        return 0 if state == "active" else 1
     linger = scheduler.linger_enabled(scheduler.default_runner)
     print("\n" + (ui.ok("linger is on: runs even when you are logged out") if linger else
                   ui.warn("linger is off: run  loginctl enable-linger $USER  so it runs when you are logged out") if linger is False
@@ -327,28 +350,7 @@ def cmd_schedule(args: argparse.Namespace) -> int:
     return 0
 
 
-# ---- fun and checks ------------------------------------------------------------------
-
-def cmd_quiz(args: argparse.Namespace) -> int:
-    import random
-    from .learning.library import load_learning
-    learning = load_learning(project_root())
-    qs = random.sample(learning.quiz, min(args.n, len(learning.quiz)))
-    print(ui.banner("Coffee break quiz"))
-    score = 0
-    for i, item in enumerate(qs, 1):
-        print(ui.bold(f"{i}. {item['q']}"))
-        input("   Think, then press Enter to reveal... ")
-        print(f"   {ui.green('Answer:')} {item['a']}")
-        if input("   Did you get it? [y/N] ").strip().lower().startswith("y"):
-            score += 1
-        print()
-    verdicts = ["Time for a refill.", "Warming up nicely.", "Sharp as a fresh espresso.", "Flawless. Caffeine optional."]
-    ratio = score / max(1, len(qs))
-    verdict = verdicts[3] if score == len(qs) else verdicts[0] if ratio < 0.34 else verdicts[1] if ratio < 0.67 else verdicts[2]
-    print(ui.bold(f"Score: {score}/{len(qs)}") + "  " + verdict)
-    return 0
-
+# ---- checks ------------------------------------------------------------------
 
 def cmd_check_links(_a: argparse.Namespace) -> int:
     from .collectors.feeds import user_agent
@@ -412,7 +414,9 @@ def main(argv: list[str] | None = None) -> int:
     add("sample", "build an edition from made-up test data (no news needed)", cmd_sample, send, opn, force)
     add("brew", "collect, build today's edition and optionally send it", cmd_brew, send, opn, rebuild, force)
     add("retry", "send editions that were built but not delivered", cmd_retry)
-    add("daily", "collect, build and email today's edition (what the morning timer runs)", cmd_daily)
+    add("daily", "collect, build and email today's edition (what the morning timer runs)", cmd_daily,
+        ("--no-send", {"action": "store_true", "help": "build only, do not email"}))
+    add("sync", "download editions built in the cloud to this machine", cmd_sync)
     add("tick", "hourly upkeep: collect, send anything unsent, catch up a missed edition", cmd_tick)
     add("health", "check that everything is healthy", cmd_health,
         ("--notify", {"action": "store_true", "help": "email an alert if something needs attention (once a day)"}))
@@ -421,8 +425,9 @@ def main(argv: list[str] | None = None) -> int:
     p_sched.add_argument("action", choices=["install", "uninstall", "status"])
     p_sched.add_argument("--dry-run", action="store_true", help="show what install would do, change nothing")
     p_sched.add_argument("--enable-linger", action="store_true", help="also run loginctl enable-linger")
+    p_sched.add_argument("--cloud", action="store_true",
+                         help="GitHub builds the paper; this machine only downloads it")
     p_sched.set_defaults(func=cmd_schedule)
-    add("quiz", "interactive coffee-break quiz", cmd_quiz, ("-n", {"type": int, "default": 3, "help": "questions"}))
     add("check-links", "verify the learning links still load", cmd_check_links)
     add("version", "print version", lambda _a: print(__version__) or 0)
     args = parser.parse_args(argv)

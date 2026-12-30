@@ -95,6 +95,25 @@ class SelectionTests(unittest.TestCase):
         self.add("lab", "Old Labs releases open-weights reasoning model Relic", hours=100)
         self.assertEqual(self.select().headlines, [])
 
+    def test_picture_captions_are_never_printed_as_summaries(self):
+        self.add("lab", "Acme Labs releases open-weights reasoning model Orion", "Collage of 2026 research visuals, including a robot in a kitchen")
+        (s,) = self.select().headlines
+        self.assertEqual(s.summary, "")
+
+    def test_round_ups_do_not_lead_the_paper(self):
+        self.add("lab", "The latest AI model news we announced in November", hours=1)
+        self.add("press", "Acme Labs releases open-weights reasoning model Orion", hours=6)
+        self.assertTrue(self.select().headlines[0].title.startswith("Acme"))
+
+    def test_front_page_is_varied_when_there_is_a_choice(self):
+        for i, t in enumerate(["Alpha launches agent model Prism", "Beta launches chip for inference Quartz",
+                               "Gamma unveils reasoning benchmark Ruby"]):
+            self.add("lab", t, hours=1 + i)
+        self.add("press", "Delta acquires robotics firm in billion deal", hours=5)
+        self.add("daily", "Regulator publishes AI safety policy for models", hours=5)
+        sources = [s.source for s in self.select().headlines]
+        self.assertEqual(len(set(sources[:4])) >= 2, True, sources)
+
     def test_limits_and_ordering(self):
         titles = ["Alpha Lab releases open-weights vision model Prism",
                   "Beta Systems launches agent platform for enterprise workflows",

@@ -1,6 +1,6 @@
 # 0012 Every edition has three pages, ending in the daily brief
 
-- Status: accepted
+- Status: Superseded by 0018
 - Date: 2026-12-05
 - Decided by: you asked for a puzzle, a to-do list of ten and five things to study at the end of each PDF
 

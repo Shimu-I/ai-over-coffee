@@ -1,0 +1,37 @@
+# Pushing a tag such as v1.0.0 runs all checks, then publishes a GitHub release with
+# the source and a freshly built sample edition.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: sample-edition
+          path: dist
+      - name: Package
+        run: |
+          mv dist/SAMPLE-*.pdf "dist/sample-edition-$TAG.pdf"
+          git archive --format=zip --prefix="ai-over-coffee-$TAG/" -o "dist/ai-over-coffee-$TAG.zip" HEAD
+          (cd dist && sha256sum * > SHA256SUMS)
+      - name: Publish
+        run: gh release create "$TAG" dist/* --title "AI Over Coffee $TAG" --generate-notes --verify-tag

@@ -33,3 +33,7 @@ health:
   disk_alert_mb: 500
   disk_warn_mb: 2000
   alert_repeat_hours: 24         # the same alert is not emailed again within this time
+
+cloud:
+  repo: null                             # owner/name on GitHub; null = read it from the git remote
+  folder: "~/Documents/AI Over Coffee"   # where `aoc sync` keeps the PDFs (a Google Drive folder works too)

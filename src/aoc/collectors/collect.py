@@ -73,7 +73,7 @@ def _insert_items(conn: sqlite3.Connection, row: sqlite3.Row, items, now: dateti
             continue
         url_norm = normalize_url(item.url)
         summary = shorten(item.summary, SUMMARY_STORE_CHARS) if item.summary else ""
-        digest = hashlib.sha1(f"{item.title}\n{summary}".encode("utf-8")).hexdigest()
+        digest = hashlib.sha1(f"{item.title}\n{summary}".encode()).hexdigest()
         cur = conn.execute(
             """INSERT OR IGNORE INTO articles
                (source_id, url, url_norm, title, summary, author, published_at, fetched_at, content_hash)

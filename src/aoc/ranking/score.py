@@ -27,6 +27,8 @@ STRONG_NEGATIVE = [
 ]
 SOFT_NEGATIVE = [
     (r"\b(rumou?rs?|reportedly|allegedly|leak(?:ed|s)?|could|might|may)\b", -0.4, "speculative wording"),
+    (r"\b(year in review|round-?up|recap|(?:latest|biggest|top|favou?rite)\b.{0,30}\b(?:we announced|announcements|moments|stories)"
+     r"|this (?:week|month) in)\b", -2.5, "round-up"),
     (r"\b(case study|customer story|customer spotlight)\b", -1.0, "marketing"),
 ]
 

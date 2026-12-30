@@ -60,7 +60,7 @@ def run_doctor(root: Path, online: bool = False, runner=None) -> list[Check]:
         n = len(cfgmod.load_sources(root))
         from ..learning.library import load_learning
         learning = load_learning(root)
-        add("Config and content", "ok", f"{n} sources, {len(learning.concepts)} concepts, {len(learning.quiz)} quiz questions")
+        add("Config and content", "ok", f"{n} sources, {len(learning.concepts)} concepts, {sum(map(len, learning.brainstorm.values()))} brainstorming questions")
     except Exception as exc:  # noqa: BLE001
         add("Config and content", "fail", f"{type(exc).__name__}: {exc}"[:200], "Check config/*.yaml for typos")
 
@@ -95,8 +95,11 @@ def run_doctor(root: Path, online: bool = False, runner=None) -> list[Check]:
     try:
         from .. import scheduler
         run = runner or scheduler.default_runner
-        state = scheduler.timers_state(run)
-        if state == "active":
+        cloud = runner is None and scheduler.cloud_mode()
+        state = scheduler.timers_state(run, scheduler.CLOUD_JOBS if cloud else scheduler.JOBS)
+        if state == "active" and cloud:
+            add("Schedule", "ok", "cloud mode: GitHub builds the paper, this machine downloads it")
+        elif state == "active":
             linger = scheduler.linger_enabled(run)
             if linger is False:
                 add("Schedule", "warn", "morning timers are on, but only while you are logged in",
@@ -115,7 +118,7 @@ def run_doctor(root: Path, online: bool = False, runner=None) -> list[Check]:
             from ..editorial import compose, fixtures
             from ..editorial.pipeline import get_tz, validate_pdf
             from ..learning.library import load_learning
-            from ..pdf.render import build_pdf
+            from ..pdf.render import PAGES, build_pdf
             learning = load_learning(root)
             now = datetime.now(timezone.utc)
             tz = get_tz(cfg)
@@ -126,9 +129,9 @@ def run_doctor(root: Path, online: bool = False, runner=None) -> list[Check]:
                 t0 = time.monotonic()
                 pages = build_pdf(ed, path, fonts, tz)
                 ms = (time.monotonic() - t0) * 1000
-                problems = validate_pdf(path, 3, ed.publication)
-            if pages == 3 and not problems:
-                add("PDF self-test", "ok", f"3 pages, text readable, built in {ms:.0f} ms")
+                problems = validate_pdf(path, PAGES, ed.publication)
+            if pages == PAGES and not problems:
+                add("PDF self-test", "ok", f"{PAGES} pages, text readable, built in {ms:.0f} ms")
             else:
                 add("PDF self-test", "fail", f"{pages} pages; {'; '.join(problems)}", "Run: scripts/aoc sample --open")
         except Exception as exc:  # noqa: BLE001

@@ -1,4 +1,4 @@
-"""Learning content: concepts, study list, to-do list, quiz."""
+"""Learning content: concepts, study list, to-do list, brainstorming questions."""
 
 from __future__ import annotations
 
@@ -34,12 +34,22 @@ class Concept:
     foundation: bool = False
 
 
+BRAINSTORM_THEMES = ("open", "policy", "business", "compute", "research", "model", "company", "industry",
+                     "concept", "connect", "general")
+
+
+@dataclass
+class Question:
+    text: str
+    about: str = ""       # the story, paper or concept it is about
+    where: str = ""       # where in the paper to find it, e.g. "page 1"
+
+
 @dataclass
 class Learning:
     concepts: list[Concept]
-    quiz: list[dict[str, str]]
     habits: list[str]
-    puzzle_words: list[str]
+    brainstorm: dict[str, list[str]]
 
 
 def load_learning(root: Path | None = None) -> Learning:
@@ -55,8 +65,8 @@ def load_learning(root: Path | None = None) -> Learning:
             resources=[Resource(r["title"], r["url"], r.get("kind", "link")) for r in c.get("resources", [])],
             foundation=bool(c.get("foundation", False)),
         ))
-    learning = Learning(concepts, list(data.get("quiz", [])), list(data.get("habits", [])),
-                        [w.upper() for w in data.get("puzzle_words", [])])
+    learning = Learning(concepts, list(data.get("habits", [])),
+                        {k: list(v or []) for k, v in (data.get("brainstorm") or {}).items()})
     validate(learning)
     return learning
 
@@ -73,14 +83,14 @@ def validate(learning: Learning) -> None:
         for r in c.resources:
             if not r.url.startswith("https://"):
                 raise ValueError(f"learning.yaml: {c.id}: resource URL must be https: {r.url}")
-    if not learning.quiz or not learning.habits:
-        raise ValueError("learning.yaml: quiz and habits must not be empty")
-    for q in learning.quiz:
-        if not q.get("q") or not q.get("a"):
-            raise ValueError("learning.yaml: every quiz item needs q and a")
-    for w in learning.puzzle_words:
-        if not re.fullmatch(r"[A-Z]{4,10}", w):
-            raise ValueError(f"learning.yaml: puzzle word must be 4-10 letters A-Z: {w}")
+    if not learning.habits:
+        raise ValueError("learning.yaml: habits must not be empty")
+    for theme in BRAINSTORM_THEMES:
+        if not learning.brainstorm.get(theme):
+            raise ValueError(f"learning.yaml: brainstorm needs at least one question under '{theme}'")
+    for q in (q for qs in learning.brainstorm.values() for q in qs):
+        if not isinstance(q, str) or not q.strip().endswith("?"):
+            raise ValueError(f"learning.yaml: brainstorm entries must be questions ending in '?': {q!r}")
 
 
 def _count(text: str, keyword: str) -> int:
@@ -139,13 +149,12 @@ def todo_ten(
             items.append(text)
 
     for title, source in headline_titles_sources[:3]:
-        add(f"Read the original: {shorten(title, 58)} ({source}). Scan its QR code on page 1.")
+        add(f"Read the original: {shorten(title, 58)} ({source}), page 1.")
     if research_title:
         add(f"Skim the abstract and figures of: {shorten(research_title, 62)}.")
     if study:
         add(f"Spend 20 minutes on study item 1: {study[0].name}.")
-    add("Solve the word search before your coffee cools.")
-    add("Answer the quick quiz without peeking.")
+    add("Pick one brainstorming question on this page and write three lines.")
     rng = random.Random(day.toordinal())
     pool = [h for h in habits if h not in items]
     rng.shuffle(pool)
@@ -156,8 +165,38 @@ def todo_ten(
     return items[:n]
 
 
-def pick_quiz(quiz: list[dict[str, str]], day: date, n: int = 1) -> list[dict[str, str]]:
-    rng = random.Random(day.toordinal() * 7 + 3)
-    idx = list(range(len(quiz)))
-    rng.shuffle(idx)
-    return [quiz[i] for i in idx[:n]]
+def brainstorm(
+    headlines: list[tuple[str, str]],
+    papers: list[tuple[str, str]],
+    concept: Concept,
+    questions: dict[str, list[str]],
+    day: date,
+    n: int = 6,
+) -> list[Question]:
+    """Open questions about what today's paper actually printed. `headlines` and `papers` are
+    (title, theme) pairs. The same day always gives the same questions; none repeats in an edition."""
+    rng = random.Random(day.toordinal() * 11 + 5)
+    pools = {k: rng.sample(v, len(v)) for k, v in sorted(questions.items())}
+    used: set[str] = set()
+    out: list[Question] = []
+
+    def ask(theme: str, about: str = "", where: str = "") -> None:
+        for q in pools.get(theme, []) + pools.get("general", []):
+            if q not in used:
+                used.add(q)
+                out.append(Question(q, about, where))
+                return
+
+    for title, theme in headlines[:3]:
+        ask(theme, title, "page 1")
+    for title, _ in papers[:1]:
+        ask("research", title, "page 4")
+    ask("concept", concept.name, "page 3")
+    if len(headlines) >= 2:
+        ask("connect", f"{shorten(headlines[0][0], 60)} + {shorten(headlines[1][0], 60)}", "page 1")
+    while len(out) < n:
+        before = len(out)
+        ask("general")
+        if len(out) == before:
+            break
+    return out[:n]

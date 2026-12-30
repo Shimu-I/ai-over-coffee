@@ -48,7 +48,21 @@ JOBS = (
     Job("daily", "build and email the morning edition", "daily", "30min", True, 0),
     Job("health", "check that everything is healthy and alert only if not", "health --notify", "10min", False, 0),
 )
+# Cloud mode: GitHub builds the paper, this machine only fetches it.
+CLOUD_JOBS = (Job("sync", "download new editions built in the cloud", "sync", "10min", False, 60),)
 TIMER_NAMES = [f"aoc-{j.name}.timer" for j in JOBS]
+
+
+def timer_names(jobs: tuple[Job, ...]) -> list[str]:
+    return [f"aoc-{j.name}.timer" for j in jobs]
+
+
+def cloud_mode(target_dir: Path | None = None) -> bool:
+    return ((target_dir or unit_dir()) / "aoc-sync.timer").is_file()
+
+
+def installed_jobs() -> tuple[Job, ...]:
+    return CLOUD_JOBS if cloud_mode() else JOBS
 
 
 def unit_dir() -> Path:
@@ -90,6 +104,9 @@ def calendar_specs(cfg: dict[str, Any]) -> dict[str, str]:
     }
 
 
+SYNC_SPEC = "*-*-* *:37:00"      # hourly; costs one small request when there is nothing new
+
+
 def _esc(text: str) -> str:
     return text.replace("%", "%%").replace("$", "$$")
 
@@ -98,12 +115,12 @@ def _quote(text: str) -> str:
     return '"' + _esc(text).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def render_units(cfg: dict[str, Any], root: Path) -> dict[str, str]:
-    """File name -> file text, for the three services and three timers."""
-    specs = calendar_specs(cfg)
+def render_units(cfg: dict[str, Any], root: Path, jobs: tuple[Job, ...] = JOBS) -> dict[str, str]:
+    """File name -> file text: one service and one timer per job."""
+    specs = {**calendar_specs(cfg), "sync": SYNC_SPEC}
     script = root / "scripts" / "aoc"
     files: dict[str, str] = {}
-    for job in JOBS:
+    for job in jobs:
         unit = ["[Unit]", f"Description=AI Over Coffee: {job.description}"]
         if job.restart:
             unit += ["StartLimitIntervalSec=3600", "StartLimitBurst=6"]
@@ -131,6 +148,7 @@ def render_units(cfg: dict[str, Any], root: Path) -> dict[str, str]:
             "[Timer]",
             f"OnCalendar={specs[job.name]}",
             "Persistent=true",
+            *(["OnStartupSec=2min"] if job.name == "sync" else []),      # soon after logging in
             f"RandomizedDelaySec={job.delay_seconds}",
             "AccuracySec=30s",
             f"Unit=aoc-{job.name}.service",
@@ -177,11 +195,13 @@ def install(
     target_dir: Path | None = None,
     dry_run: bool = False,
     enable_linger: bool = False,
+    jobs: tuple[Job, ...] = JOBS,
 ) -> ActionResult:
     res = ActionResult(ok=False)
     target = target_dir or unit_dir()
-    files = render_units(cfg, root)
-    specs = calendar_specs(cfg)
+    files = render_units(cfg, root, jobs)
+    every = {**calendar_specs(cfg), "sync": SYNC_SPEC}
+    specs = {j.name: every[j.name] for j in jobs}
 
     if not (root / "scripts" / "aoc").is_file():
         res.say(f"Cannot find {root / 'scripts' / 'aoc'}. Is this the project folder?")
@@ -208,6 +228,14 @@ def install(
         return res
 
     target.mkdir(parents=True, exist_ok=True)
+    # The two modes never run together: that would build and email the paper twice.
+    old = [j for j in JOBS + CLOUD_JOBS if j not in jobs and (target / f"aoc-{j.name}.timer").exists()]
+    if old:
+        runner(["systemctl", "--user", "disable", "--now"] + timer_names(tuple(old)))
+        for j in old:
+            for suffix in ("service", "timer"):
+                (target / f"aoc-{j.name}.{suffix}").unlink(missing_ok=True)
+        res.say("switched mode: removed the timers for " + ", ".join(j.name for j in old))
     for name, text in files.items():
         path = target / name
         if path.exists() and path.read_text(encoding="utf-8") == text:
@@ -222,12 +250,18 @@ def install(
         res.lines += ["  " + ln for ln in (err or out).strip().splitlines()[:6]]
 
     for cmd in (["systemctl", "--user", "daemon-reload"],
-                ["systemctl", "--user", "enable", "--now"] + TIMER_NAMES):
+                ["systemctl", "--user", "enable", "--now"] + timer_names(jobs)):
         rc, out, err = runner(cmd)
         if rc != 0:
             res.say(f"Failed: {' '.join(cmd)}\n  {(err or out).strip()}")
             return res
     res.say("timers enabled and started")
+
+    if jobs == CLOUD_JOBS:        # downloading only matters while you are logged in, so linger is not needed
+        runner(["systemctl", "--user", "start", "--no-block", "aoc-sync.service"])
+        res.say("first download started in the background")
+        res.ok = True
+        return res
 
     linger = linger_enabled(runner)
     if linger is False and enable_linger:
@@ -249,9 +283,9 @@ def install(
 def uninstall(*, runner: Runner = default_runner, target_dir: Path | None = None) -> ActionResult:
     res = ActionResult(ok=True)
     target = target_dir or unit_dir()
-    runner(["systemctl", "--user", "disable", "--now"] + TIMER_NAMES)
+    runner(["systemctl", "--user", "disable", "--now"] + timer_names(JOBS + CLOUD_JOBS))
     removed = 0
-    for job in JOBS:
+    for job in JOBS + CLOUD_JOBS:
         for suffix in ("service", "timer"):
             p = target / f"aoc-{job.name}.{suffix}"
             if p.exists():
@@ -274,22 +308,22 @@ def _show(runner: Runner, unit: str, props: list[str]) -> dict[str, str]:
     return values
 
 
-def timers_state(runner: Runner = default_runner) -> str:
-    """'active' (all three), 'partial', 'inactive' or 'unavailable'."""
+def timers_state(runner: Runner = default_runner, jobs: tuple[Job, ...] = JOBS) -> str:
+    """'active' (all of them), 'partial', 'inactive' or 'unavailable'."""
     rc, _, _ = runner(["systemctl", "--user", "--version"])
     if rc != 0:
         return "unavailable"
-    active = 0
-    for t in TIMER_NAMES:
+    active, names = 0, timer_names(jobs)
+    for t in names:
         rc, out, _ = runner(["systemctl", "--user", "is-active", t])
         if rc == 0 and out.strip() == "active":
             active += 1
-    return "active" if active == len(TIMER_NAMES) else "inactive" if active == 0 else "partial"
+    return "active" if active == len(names) else "inactive" if active == 0 else "partial"
 
 
-def status(runner: Runner = default_runner) -> list[dict[str, str]]:
+def status(runner: Runner = default_runner, jobs: tuple[Job, ...] = JOBS) -> list[dict[str, str]]:
     rows = []
-    for job in JOBS:
+    for job in jobs:
         t = _show(runner, f"aoc-{job.name}.timer",
                   ["UnitFileState", "ActiveState", "NextElapseUSecRealtime", "LastTriggerUSec"])
         s = _show(runner, f"aoc-{job.name}.service", ["Result", "ExecMainStatus", "ExecMainExitTimestamp"])

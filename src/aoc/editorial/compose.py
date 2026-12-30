@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import sqlite3
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from ..learning import library as lib
-from ..learning import puzzle as pz
 from ..processing.dedupe import Item, cluster
-from ..processing.text import extractive_summary, shorten
+from ..processing.text import extractive_summary, shorten, usable_summary
 from ..ranking.score import eligible_for_headlines, score_story
 
 
@@ -27,6 +27,7 @@ class Story:
     article_ids: list[int] = field(default_factory=list)
     also_covered_by: list[str] = field(default_factory=list)
     author: str = ""
+    theme: str = "industry"        # which "why it matters" and brainstorming group it belongs to
 
 
 @dataclass
@@ -34,6 +35,8 @@ class Selection:
     headlines: list[Story]
     research: list[Story]
     also: list[Story]
+    scanned: int = 0                                              # fresh articles considered
+    by_source: list[tuple[str, int]] = field(default_factory=list)   # and where they came from
 
 
 @dataclass
@@ -44,7 +47,7 @@ class Limits:
     summary_chars: int
 
 
-LIMIT_STEPS = [Limits(5, 3, 6, 420), Limits(4, 3, 4, 340), Limits(3, 2, 3, 260), Limits(3, 1, 0, 200)]
+LIMIT_STEPS = [Limits(5, 5, 8, 420), Limits(5, 4, 6, 340), Limits(4, 3, 4, 260), Limits(3, 2, 2, 200)]
 
 
 @dataclass
@@ -61,10 +64,11 @@ class Edition:
     concept_seen_in: str | None
     study: list[lib.Concept]
     todo: list[str]
-    puzzle: pz.Puzzle
-    quiz: dict[str, str]
+    questions: list[lib.Question]
     quiet: bool
     used_article_ids: list[int]
+    scanned: int = 0
+    by_source: list[tuple[str, int]] = field(default_factory=list)
 
 
 WHY = {
@@ -79,21 +83,39 @@ WHY = {
 }
 
 
-def why_it_matters(kind: str, hits: list[str]) -> str:
+def theme_of(kind: str, hits: list[str]) -> str:
     h = set(hits)
     if "open release" in h:
-        return WHY["open"]
+        return "open"
     if "policy/safety" in h:
-        return WHY["policy"]
+        return "policy"
     if "business" in h:
-        return WHY["business"]
+        return "business"
     if "compute" in h:
-        return WHY["compute"]
+        return "compute"
     if kind == "research" or "research" in h:
-        return WHY["research"]
+        return "research"
     if h & {"model/capability", "known model family", "announcement"}:
-        return WHY["model"]
-    return WHY["company"] if kind == "company" else WHY["industry"]
+        return "model"
+    return "company" if kind == "company" else "industry"
+
+
+def why_it_matters(kind: str, hits: list[str]) -> str:
+    return WHY[theme_of(kind, hits)]
+
+
+def pick_varied(stories: list[Story], n: int, per_source: int = 2) -> list[Story]:
+    """The best n, but no source gets more than `per_source` places while others are waiting."""
+    count: Counter[str] = Counter()
+    first: list[Story] = []
+    waiting: list[Story] = []
+    for s in sorted(stories, key=lambda s: -s.score):
+        if count[s.source] < per_source:
+            count[s.source] += 1
+            first.append(s)
+        else:
+            waiting.append(s)
+    return sorted((first + waiting)[:n], key=lambda s: -s.score)
 
 
 def _parse_iso(value: str | None) -> datetime | None:
@@ -147,33 +169,40 @@ def select_stories(conn: sqlite3.Connection, cfg: dict[str, Any], now: datetime 
             src_ids |= seen.get(m["id"], set())
         kind = "research" if not non_research else lead["source_kind"]
         published = _parse_iso(lead["published_at"]) or _parse_iso(lead["fetched_at"])
-        summary = extractive_summary(lead["summary"] or "", int(ed["summary_chars"]))
-        sc = score_story(title=lead["title"], summary=summary, reliability=lead["reliability"],
+        text = usable_summary(lead["title"], lead["summary"] or "")
+        summary = extractive_summary(text, int(ed["summary_chars"]))
+        sc = score_story(title=lead["title"], summary=text, reliability=lead["reliability"],
                          published=published, n_sources=len(src_ids), now=now)
         story = Story(
             title=lead["title"], source=lead["source_name"], url=lead["url"], published=published,
             summary=summary, why=why_it_matters(kind, sc.positive_hits), kind=kind, score=sc.total,
             article_ids=[m["id"] for m in members],
             also_covered_by=sorted(names[s] for s in src_ids if names.get(s) and s != lead["source_id"]),
-            author=lead["author"] or "",
+            author=lead["author"] or "", theme=theme_of(kind, sc.positive_hits),
         )
         candidates.append((story, sc))
 
     min_score = float(ed["headlines_min_score"])
     news = [(s, sc) for s, sc in candidates if s.kind != "research"]
-    heads = sorted([(s, sc) for s, sc in news if eligible_for_headlines(sc, min_score)],
-                   key=lambda t: -t[0].score)[: int(ed["headlines_max"])]
-    head_ids = {id(s) for s, _ in heads}
-    research = sorted([(s, sc) for s, sc in candidates if s.kind == "research" and not sc.strong_negative],
-                      key=lambda t: -t[0].score)[: int(ed["research_max"])]
-    also = sorted([(s, sc) for s, sc in news if id(s) not in head_ids and sc.positive_hits
-                   and not sc.strong_negative and sc.total >= min_score - 1.5],
-                  key=lambda t: -t[0].score)[: int(ed["also_max"])]
-    return Selection([s for s, _ in heads], [s for s, _ in research], [s for s, _ in also])
+    heads = pick_varied([s for s, sc in news if eligible_for_headlines(sc, min_score)], int(ed["headlines_max"]))
+    head_ids = {id(s) for s in heads}
+    research = sorted([s for s, sc in candidates if s.kind == "research" and not sc.strong_negative],
+                      key=lambda s: -s.score)[: int(ed["research_max"])]
+    runners_up = [s for s, sc in news if id(s) not in head_ids and sc.positive_hits
+                  and not sc.strong_negative and sc.total >= min_score - 1.5]
+    if heads and len(heads) < int(ed["headlines_max"]):
+        # There is a real lead, so the best runners-up join it. With no lead at all, page 1 stays quiet.
+        extra = pick_varied(runners_up, int(ed["headlines_max"]) - len(heads))
+        heads += extra
+        runners_up = [s for s in runners_up if s not in extra]
+    also = pick_varied(runners_up, int(ed["also_max"]))
+    fresh = [r for r in rows if (t := _parse_iso(r["published_at"]) or _parse_iso(r["fetched_at"])) and now - t <= lookback]
+    return Selection(heads, research, also, len(fresh), Counter(r["source_name"] for r in fresh).most_common())
 
 
 TITLE_CHARS = 150        # a freak 40-word headline must never stop the paper from fitting its pages
-ALSO_TITLE_CHARS = 110
+ALSO_TITLE_CHARS = 130
+ALSO_SUMMARY_CHARS = 240
 
 
 def _restrict(stories: list[Story], n: int, summary_chars: int, title_chars: int = TITLE_CHARS) -> list[Story]:
@@ -195,7 +224,7 @@ def compose_edition(
 ) -> Edition:
     heads = _restrict(sel.headlines, limits.headlines, limits.summary_chars)
     research = _restrict(sel.research, limits.research, limits.summary_chars)
-    also = _restrict(sel.also, limits.also, 0, ALSO_TITLE_CHARS)
+    also = _restrict(sel.also, limits.also, min(limits.summary_chars, ALSO_SUMMARY_CHARS), ALSO_TITLE_CHARS)
     shown = heads + research + also
 
     texts = [f"{s.title}. {s.summary}" for s in shown]
@@ -213,12 +242,13 @@ def compose_edition(
         research[0].title if research else None,
         study, learning.habits, day,
     )
-    puzzle = pz.make_puzzle([s.title for s in shown], learning.puzzle_words, seed=day.toordinal())
-    quiz = lib.pick_quiz(learning.quiz, day)[0]
+    questions = lib.brainstorm([(s.title, s.theme) for s in heads], [(s.title, s.theme) for s in research],
+                               concept, learning.brainstorm, day)
     used = sorted({i for s in shown for i in s.article_ids})
     pub = cfg["publication"]
     return Edition(
         day=day, kind=kind, issue_no=issue_no, publication=pub["name"], tagline=pub["tagline"],
         headlines=heads, research=research, also=also, concept=concept, concept_seen_in=seen_in,
-        study=study, todo=todo, puzzle=puzzle, quiz=quiz, quiet=not heads, used_article_ids=used,
+        study=study, todo=todo, questions=questions, quiet=not heads, used_article_ids=used,
+        scanned=sel.scanned, by_source=list(sel.by_source),
     )

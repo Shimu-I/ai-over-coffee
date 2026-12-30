@@ -166,7 +166,7 @@ class TickTests(RunnerTestCase):
         self.assertEqual(len(self.sent), 1)
 
     def test_far_too_late_is_left_to_the_health_alert(self):
-        rep = runner.run_tick(self.conn, self.cfg, self.root, now=local_today_at(22, 7))
+        runner.run_tick(self.conn, self.cfg, self.root, now=local_today_at(22, 7))
         self.assertIsNone(self.edition_row())
 
     def test_tick_delivers_an_edition_that_failed_earlier(self):

@@ -39,6 +39,8 @@ Everything here is numbered so the story reads in order.
 - [0015 The schedule is three systemd user timers that catch up after sleep or shutdown](decisions/0015-systemd-user-timers-with-catch-up.md)
 - [0016 Unattended runs: exit codes, retries and one-at-a-time](decisions/0016-unattended-runs-exit-codes-and-locking.md)
 - [0017 Health checks, quiet alerts and an honest promise about coverage](decisions/0017-health-checks-alerts-and-honest-coverage.md)
+- [0018 Every edition has exactly five pages, no games, and ends with questions](decisions/0018-five-pages-no-games.md)
+- [0019 GitHub Actions builds the paper daily, checks changes and publishes releases](decisions/0019-cloud-builds-and-releases.md)
 
 ## Patches
 
@@ -46,3 +48,4 @@ Everything here is numbered so the story reads in order.
 - [002 Folder rules, docs, ledger and a smarter apply script](patches/002-structure-docs-applier.md)
 - [003 First edition end to end: collect, rank, 3-page PDF, email](patches/003-first-edition-end-to-end.md)
 - [004 Schedule, health checks and recovery](patches/004-schedule-health-and-recovery.md)
+- [005 Five-page redesign, brainstorming questions, cloud runs and CI/CD](patches/005-five-pages-cloud-and-pipelines.md)

@@ -3,9 +3,16 @@
 *The AI world, one morning at a time.*
 
 A quiet, local system that collects AI and ML news from public RSS feeds into
-SQLite, picks what matters, and emails you a short editorial PDF each morning:
-three A4 pages with the day's headlines, one idea explained, and a daily brief
-(a word search, a to-do list of ten and five things to study).
+SQLite, picks what matters, and turns it into a five-page PDF each morning: the
+headlines, more stories, one idea explained, new research, and brainstorming
+questions about what you just read.
+
+[![CI](https://github.com/Shimu-I/ai-over-coffee/actions/workflows/ci.yml/badge.svg)](https://github.com/Shimu-I/ai-over-coffee/actions/workflows/ci.yml)
+[![Daily edition](https://github.com/Shimu-I/ai-over-coffee/actions/workflows/daily.yml/badge.svg)](https://github.com/Shimu-I/ai-over-coffee/actions/workflows/daily.yml)
+
+![Front page of a sample edition](docs/images/sample-front-page.png)
+
+(The picture shows a sample edition with made-up stories.)
 
 ## First run
 
@@ -20,9 +27,24 @@ scripts/aoc brew --send         # collect + build today's edition + email it
 ```
 
 Everything runs through `scripts/aoc`, which uses the project's own `.venv`.
-Run `scripts/aoc --help` for the full list, or try `scripts/aoc quiz` for a coffee break.
+Run `scripts/aoc --help` for the full list.
 
-## Run it by itself
+## Run it for free, with no computer on
+
+GitHub Actions builds the paper every morning (`.github/workflows/daily.yml`). To have the PDFs
+arrive on your own machine whenever it is online:
+
+```bash
+scripts/aoc schedule install --cloud    # hourly check; saves to Documents/AI Over Coffee
+scripts/aoc sync                        # or fetch them right now
+scripts/aoc health                      # is the cloud run on, and are you up to date?
+```
+
+It needs the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`). For email from the cloud, add the
+repository secrets `AOC_SMTP_USER` and `AOC_SMTP_PASSWORD` (a Gmail App Password). GitHub keeps each PDF
+for 90 days, and in a public repository any signed-in GitHub user can download them.
+
+## Or run it on your own machine
 
 ```bash
 scripts/aoc schedule install --dry-run   # see exactly what will be created
@@ -45,6 +67,12 @@ from it by email when something needs you.
 | What it does today | [docs/features.md](docs/features.md) |
 | What is coming next, and ideas | [docs/roadmap.md](docs/roadmap.md), [docs/ideas.md](docs/ideas.md) |
 | Which patches you applied, committed and pushed | `scripts/aoc patches` (ledger in `.patch-history/`, git-ignored) |
+
+## Releasing
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0   # runs all checks, then publishes a release
+```
 
 ## Updating
 

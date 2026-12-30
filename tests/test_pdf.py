@@ -1,4 +1,3 @@
-import re
 import tempfile
 import time
 import unittest
@@ -10,7 +9,7 @@ from pypdf import PdfReader
 
 from aoc.config import load_config
 from aoc.editorial import compose, fixtures
-from aoc.editorial.compose import Limits, Selection, Story
+from aoc.editorial.compose import Selection, Story
 from aoc.learning import library as lib
 from aoc.pdf import fonts, render
 
@@ -35,37 +34,54 @@ def build(sel, kind="sample", issue=None, limits=None):
 
 
 class PdfTests(unittest.TestCase):
-    def test_sample_edition_is_three_pages_with_all_sections(self):
+    def test_sample_edition_is_five_pages_with_all_sections(self):
         ed, pages, text, tmp = build(fixtures.sample_selection(NOW))
         self.addCleanup(tmp.cleanup)
-        self.assertEqual(pages, 3)
-        self.assertEqual(len(text), 3)
-        p1, p2, p3 = text
-        for needle in ("AI Over Coffee", "The AI world, one morning at a time", "THE DAILY HEADLINES",
-                       "SAMPLE EDITION", "Sample story: Northwind Labs", "WHY IT MATTERS", "Page 1 of 3"):
-            self.assertIn(needle, p1)
-        for needle in ("UNDERSTANDING AI", "CONCEPT OF THE DAY", "RESEARCH RADAR", "Sample paper:", "Page 2 of 3"):
-            self.assertIn(needle, p2)
-        for needle in ("YOUR DAILY BRIEF", "WORD SEARCH", "QUICK QUIZ", "TODAY'S 10", "STUDY 5", "Page 3 of 3"):
-            self.assertIn(needle, p3)
+        self.assertEqual(pages, 5)
+        self.assertEqual(len(text), 5)
+        expected = [("AI Over Coffee", "The AI world, one morning at a time", "Sample edition", "Northwind", "Why it matters"),
+                    ("More stories", "Sample item: Open-source toolkit", "fresh articles read"),
+                    ("Understanding AI", ed.concept.name, "Why it is interesting", "Study five"),
+                    ("Research radar", "Sample paper:", "How this paper is made"),
+                    ("Think it over", "Brainstorm", "Today's ten")]
+        for n, (page, needles) in enumerate(zip(text, expected), 1):
+            for needle in needles + (f"Page {n} of 5",):
+                self.assertIn(needle, page)
 
-    def test_todo_has_ten_items_and_study_has_five_all_printed(self):
+    def test_games_are_gone(self):
         ed, pages, text, tmp = build(fixtures.sample_selection(NOW))
         self.addCleanup(tmp.cleanup)
-        self.assertEqual(len(ed.todo), 10)
-        self.assertEqual(len(ed.study), 5)
-        p3 = text[2]
+        joined = " ".join(text).lower()
+        for word in ("word search", "quiz", "puzzle"):
+            self.assertNotIn(word, joined)
+
+    def test_every_question_todo_and_study_item_is_printed(self):
+        ed, pages, text, tmp = build(fixtures.sample_selection(NOW))
+        self.addCleanup(tmp.cleanup)
+        self.assertEqual((len(ed.questions), len(ed.todo), len(ed.study)), (6, 10, 5))
+        for q in ed.questions:
+            self.assertIn(q.text, text[4])
         for item in ed.todo:
-            # printed text wraps, so compare on the first few words
-            self.assertIn(" ".join(item.split()[:5]), p3)
+            self.assertIn(" ".join(item.split()[:5]), text[4])
         for c in ed.study:
-            self.assertIn(c.name, p3)
+            self.assertIn(c.name, text[2])
 
-    def test_word_search_words_are_printed_on_the_page(self):
-        ed, pages, text, tmp = build(fixtures.sample_selection(NOW))
-        self.addCleanup(tmp.cleanup)
-        for w in ed.puzzle.words:
-            self.assertIn(w, text[2])
+    def test_always_five_pages_whatever_the_amount_of_news(self):
+        s = fixtures.sample_selection(NOW)
+        for h, r, a in ((1, 0, 0), (2, 1, 1), (3, 2, 3), (4, 3, 5), (5, 5, 8)):
+            with self.subTest(headlines=h, research=r, also=a):
+                sel = Selection((s.headlines * 2)[:h], (s.research * 2)[:r], (s.also * 2)[:a], 48, s.by_source)
+                ed, pages, text, tmp = build(sel, kind="real", issue=1)
+                self.addCleanup(tmp.cleanup)
+                self.assertEqual((pages, len(text)), (5, 5))
+
+    def test_every_concept_fits_its_page(self):
+        s = fixtures.sample_selection(NOW)
+        for c in LEARNING.concepts:
+            with self.subTest(concept=c.id):
+                ed = compose.compose_edition(s, LEARNING, CFG, DAY, 1, "real", compose.LIMIT_STEPS[0])
+                ed.concept = c
+                render.Renderer(ed, FONTS, TZ, render.Canvas("unused.pdf")).page3()
 
     def test_qr_codes_encode_exactly_the_intended_urls_and_not_too_many(self):
         calls = []
@@ -80,24 +96,23 @@ class PdfTests(unittest.TestCase):
         expected = {s.url for s in ed.headlines}
         expected.add(ed.research[0].url)
         expected.add(ed.concept.resources[0].url)
-        expected.add(ed.study[0].resources[0].url)
         self.assertEqual(set(calls), expected)
-        self.assertLessEqual(len(calls), 8, "QR codes should be selective, not on every paragraph")
+        self.assertLessEqual(len(calls), 7, "QR codes should be selective, not on every paragraph")
         self.assertTrue(all(u.startswith("https://") for u in calls))
 
     def test_real_edition_shows_issue_number_and_no_sample_banner(self):
         ed, pages, text, tmp = build(fixtures.sample_selection(NOW), kind="real", issue=7)
         self.addCleanup(tmp.cleanup)
-        self.assertIn("ISSUE NO. 7", text[0])
-        self.assertNotIn("SAMPLE EDITION", text[0])
+        self.assertIn("Issue No. 7", text[0])
+        self.assertNotIn("Sample edition", text[0])
 
     def test_quiet_day_does_not_invent_stories(self):
         ed, pages, text, tmp = build(Selection([], [], []), kind="real", issue=3)
         self.addCleanup(tmp.cleanup)
-        self.assertEqual(pages, 3)
+        self.assertEqual(pages, 5)
         self.assertIn("quiet news day", text[0])
         self.assertNotIn("Sample", " ".join(text))
-        self.assertIn("No research papers cleared the bar", text[1])
+        self.assertIn("No research papers cleared the bar", text[3])
         self.assertEqual(len(ed.todo), 10)  # learning content still works with no news
 
     def test_hostile_text_does_not_break_layout(self):
@@ -107,7 +122,7 @@ class PdfTests(unittest.TestCase):
                      why="Because <i>reasons</i>.", kind="company")
         ed, pages, text, tmp = build(Selection([evil], [], []))
         self.addCleanup(tmp.cleanup)
-        self.assertEqual(pages, 3)
+        self.assertEqual(pages, 5)
         joined = " ".join(text)
         self.assertIn("<b>Bold</b>", joined)       # shown literally, never interpreted as markup
         self.assertIn("Because <i>reasons</i>.", joined)

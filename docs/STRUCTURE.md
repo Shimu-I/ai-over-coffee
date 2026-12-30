@@ -5,7 +5,7 @@ ai-over-coffee/
   config/            settings you may edit (patches never overwrite them)
     config.yaml        schedule, paths, collection and edition settings (all optional)
     sources.yaml       the list of news sources
-    learning.yaml      concepts, study links, quiz, habits and puzzle words
+    learning.yaml      concepts, study links, habits and brainstorming questions
   docs/              this documentation: numbered decisions and patch notes,
                      plus living features.md, ideas.md and roadmap.md
     decisions/
@@ -15,13 +15,13 @@ ai-over-coffee/
     processing/        clean text, deduplicate
     ranking/           score importance
     editorial/         choose stories, write the edition
-    learning/          concepts, study list, to-do list, puzzle, quiz
+    learning/          concepts, study list, to-do list, questions
     pdf/               fonts, QR codes, page layout
     delivery/          email
     monitoring/        health checks, doctor
+  .github/workflows/  tests, the daily cloud edition and releases
   scripts/           small command-line tools (aoc, probe_sources.py)
   tests/             unit tests (stdlib unittest)
-  templates/         reserved for future text templates
   assets/            reserved for fonts and images we ship
   data/              runtime state (SQLite database)        - git-ignored
   logs/              log files                              - git-ignored

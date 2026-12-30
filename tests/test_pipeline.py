@@ -54,21 +54,21 @@ class PipelineTests(unittest.TestCase):
     def test_sample_edition_is_recorded_and_consumes_nothing(self):
         self.seed()
         res = self.build(kind="sample")
-        self.assertEqual((res.pages, res.kind), (3, "sample"))
+        self.assertEqual((res.pages, res.kind), (5, "sample"))
         self.assertTrue(res.path.name.startswith("SAMPLE-"))
         row = self.conn.execute("SELECT * FROM editions WHERE edition_date=?", (res.key,)).fetchone()
-        self.assertEqual((row["kind"], row["status"], row["page_count"]), ("sample", "built", 3))
+        self.assertEqual((row["kind"], row["status"], row["page_count"]), ("sample", "built", 5))
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM articles WHERE used_in_edition IS NOT NULL").fetchone()[0], 0)
 
     def test_real_edition_uses_real_stories_and_marks_them_used(self):
         self.seed()
         res = self.build()
         self.assertEqual(res.key, "2026-11-25")
-        self.assertEqual(res.pages, 3)
+        self.assertEqual(res.pages, 5)
         text = self.text(res.path)
         self.assertIn("Alpha Lab releases open-weights vision model Prism", text)
         self.assertIn("Scaling laws for sparse mixture models", text)   # research radar
-        self.assertIn("ISSUE NO. 1", text)
+        self.assertIn("Issue No. 1", text)
         used = self.conn.execute("SELECT COUNT(*) FROM articles WHERE used_in_edition='2026-11-25'").fetchone()[0]
         self.assertEqual(used, 4)
 
@@ -111,20 +111,20 @@ class PipelineTests(unittest.TestCase):
         text = self.text(res.path)
         self.assertIn("Zeta Cloud launches managed fine-tuning", text)
         self.assertNotIn("Alpha Lab releases open-weights", text)
-        self.assertIn("ISSUE NO. 2", text)
+        self.assertIn("Issue No. 2", text)
 
     def test_preview_does_not_use_up_stories(self):
         self.seed()
         res = self.build(kind="preview")
         self.assertEqual(res.kind, "preview")
-        self.assertIn("PREVIEW", self.text(res.path))
+        self.assertIn("Preview:", self.text(res.path))
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM articles WHERE used_in_edition IS NOT NULL").fetchone()[0], 0)
         real = self.build()
         self.assertEqual(real.story_count, 4)
 
     def test_empty_database_still_produces_an_honest_quiet_edition(self):
         res = self.build()
-        self.assertEqual((res.pages, res.story_count), (3, 0))
+        self.assertEqual((res.pages, res.story_count), (5, 0))
         self.assertIn("quiet news day", self.text(res.path))
 
     def test_cannot_rebuild_an_edition_that_was_already_emailed(self):
@@ -135,7 +135,7 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaises(pipeline.BuildError):
             self.build(rebuild=True)
 
-    def test_oversized_content_is_trimmed_to_fit_three_pages(self):
+    def test_oversized_content_is_fitted_to_exactly_five_pages(self):
         def long_story(i):
             return Story(title=" ".join(f"word{j}x" for j in range(40)) + f" story{i}", source="Src",
                          url=f"https://x.test/{i}", published=NOW, kind="company", why="Why.", article_ids=[],
@@ -144,9 +144,8 @@ class PipelineTests(unittest.TestCase):
                         [long_story(20 + i) for i in range(6)])
         with mock.patch.object(pipeline, "select_stories", return_value=sel):
             res = self.build(kind="preview")
-        self.assertEqual(res.pages, 3)
-        self.assertTrue(any("trimmed" in n or "fewer stories" in n for n in res.notes), res.notes)
-        self.assertLess(res.story_count, 14)
+        self.assertEqual(res.pages, 5)
+        self.assertGreaterEqual(res.story_count, 7)
 
     def test_validate_pdf_catches_wrong_page_count_and_missing_file(self):
         bad = Path(self.tmp.name) / "one.pdf"

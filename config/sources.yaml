@@ -17,7 +17,7 @@ sources:
   - {id: msft_research, name: "Microsoft Research",    kind: company,  reliability: 5, feed_url: "https://www.microsoft.com/en-us/research/feed/", homepage: "https://www.microsoft.com/en-us/research/blog/"}
   - {id: nvidia,        name: "NVIDIA Blog",           kind: company,  reliability: 4, feed_url: "https://blogs.nvidia.com/feed/",                 homepage: "https://blogs.nvidia.com/"}
   - {id: xai,           name: "xAI",                   kind: company,  reliability: 4, feed_url: null,                                             homepage: "https://x.ai/news"}
-  - {id: mistral,       name: "Mistral AI",            kind: company,  reliability: 5, feed_url: null,                                             homepage: "https://mistral.ai/news"}
+  - {id: mistral,       name: "Mistral AI",            kind: company,  reliability: 5, feed_url: "https://mistral.ai/rss.xml", homepage: "https://mistral.ai/news"}
   - {id: deepseek,      name: "DeepSeek",              kind: company,  reliability: 5, feed_url: null,                                             homepage: "https://api-docs.deepseek.com/news/"}
   - {id: huggingface,   name: "Hugging Face Blog",     kind: company,  reliability: 4, feed_url: "https://huggingface.co/blog/feed.xml",           homepage: "https://huggingface.co/blog"}
   - {id: aws_ml,        name: "AWS Machine Learning",  kind: company,  reliability: 4, feed_url: "https://aws.amazon.com/blogs/machine-learning/feed/", homepage: "https://aws.amazon.com/blogs/machine-learning/"}
@@ -27,7 +27,7 @@ sources:
   - {id: arxiv_cs_ai,   name: "arXiv cs.AI",           kind: research, reliability: 4, feed_url: "https://rss.arxiv.org/rss/cs.AI",                homepage: "https://arxiv.org/list/cs.AI/recent"}
   - {id: arxiv_cs_lg,   name: "arXiv cs.LG",           kind: research, reliability: 4, feed_url: "https://rss.arxiv.org/rss/cs.LG",                homepage: "https://arxiv.org/list/cs.LG/recent"}
   - {id: arxiv_cs_cl,   name: "arXiv cs.CL",           kind: research, reliability: 4, feed_url: "https://rss.arxiv.org/rss/cs.CL",                homepage: "https://arxiv.org/list/cs.CL/recent"}
-  - {id: hf_papers,     name: "Hugging Face Papers",   kind: research, reliability: 3, feed_url: null,                                             homepage: "https://huggingface.co/papers"}
+  - {id: hf_papers,     name: "Hugging Face Papers",   kind: research, reliability: 3, feed_url: "https://huggingface.co/api/daily_papers?limit=50", homepage: "https://huggingface.co/papers"}
 
   # ---- industry press ----
   - {id: techcrunch_ai, name: "TechCrunch AI",         kind: industry, reliability: 3, feed_url: "https://techcrunch.com/category/artificial-intelligence/feed/", homepage: "https://techcrunch.com/category/artificial-intelligence/"}

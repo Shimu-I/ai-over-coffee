@@ -95,6 +95,10 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (article_id, source_id)
     );
     """,
+    # ---- version 3: what the edition said, so every email (retries too) can show it ----
+    """
+    ALTER TABLE editions ADD COLUMN digest TEXT;
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

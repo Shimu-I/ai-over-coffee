@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from .compose import Selection, Story, why_it_matters
+from .compose import Selection, Story, theme_of, why_it_matters
 
 
 def sample_selection(now: datetime | None = None) -> Selection:
@@ -15,6 +15,7 @@ def sample_selection(now: datetime | None = None) -> Selection:
             title=title, source=source, url=f"https://example.com/sample/{i}",
             published=now - timedelta(hours=hours), summary=summary, why=why_it_matters(kind, hits),
             kind=kind, score=9.0 - i * 0.4, article_ids=[], also_covered_by=also or [],
+            theme=theme_of(kind, hits),
         )
 
     heads = [
@@ -47,9 +48,10 @@ def sample_selection(now: datetime | None = None) -> Selection:
               "Fictional abstract about measuring whether retrieved passages actually support an answer.", ["research"]),
     ]
     also = [
-        story(9, "Sample item: Open-source toolkit adds 4-bit quantization support", "Sample Lab Blog", "company", 26, "", ["open release"]),
-        story(10, "Sample item: Cloud provider expands GPU capacity in two regions", "Sample Press", "industry", 30, "", ["compute"]),
-        story(11, "Sample item: Survey finds developers use coding assistants daily", "Sample Daily", "industry", 33, "", []),
-        story(12, "Sample item: Dataset of licensed images released for research", "Sample Lab Blog", "company", 40, "", ["research"]),
+        story(9, "Sample item: Open-source toolkit adds 4-bit quantization support", "Sample Lab Blog", "company", 26, "Fictional text, here only to show how a shorter story sits on the page.", ["open release"]),
+        story(10, "Sample item: Cloud provider expands GPU capacity in two regions", "Sample Press", "industry", 30, "Fictional text, here only to show how a shorter story sits on the page.", ["compute"]),
+        story(11, "Sample item: Survey finds developers use coding assistants daily", "Sample Daily", "industry", 33, "Fictional text, here only to show how a shorter story sits on the page.", []),
+        story(12, "Sample item: Dataset of licensed images released for research", "Sample Lab Blog", "company", 40, "Fictional text, here only to show how a shorter story sits on the page.", ["research"]),
     ]
-    return Selection(heads, research, also)
+    return Selection(heads, research, also, 48, [("Sample arXiv", 26), ("Sample Press", 11), ("Sample Lab Blog", 7),
+                                                ("Sample Daily", 4)])

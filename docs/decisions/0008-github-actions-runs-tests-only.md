@@ -1,6 +1,6 @@
 # 0008 GitHub Actions runs the tests only
 
-- Status: accepted
+- Status: Superseded by 0019
 - Date: 2026-11-25
 - Decided by: assistant recommendation, you asked whether to connect Actions
 

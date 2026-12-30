@@ -36,6 +36,39 @@ today now first latest announces announced introducing introduces launches launc
 """.split())
 
 
+# Some feeds put the picture's alt text where the summary belongs. Printing it would be nonsense.
+_CAPTION_START = re.compile(
+    r"^(?:an?\s+|the\s+)?(?:[\w-]+\s+){0,3}?(?:animation|animated|collage|illustration|graphic|banner|logo|screenshot|"
+    r"photo(?:graph)?|image|picture|rendering|infographic|thumbnail)\b", re.I)
+_CAPTION_SCENE = re.compile(
+    r"\b(?:on|over|against|with)\s+(?:an?\s+)?(?:[\w-]+\s+){0,3}(?:background|backdrop|grid of|"
+    r"blue|green|white|black|gr[ae]y|purple|pink|yellow|orange|red)\b", re.I)
+
+# Captions name things; sentences about image models and the like say something with a verb.
+_VERB = re.compile(r"\b(?:is|are|was|were|has|have|had|can|will|we|you|it|they|lets?|helps?|trained|found)\b", re.I)
+
+
+def is_image_caption(text: str) -> bool:
+    """True when a feed's 'summary' describes its picture instead of the story."""
+    text = (text or "").strip()
+    if not text or len(split_sentences(text)) > 2 or len(text) > 260 or _VERB.search(text):
+        return False
+    if _CAPTION_START.search(text):
+        return True
+    return not text.endswith((".", "!", "?")) and bool(_CAPTION_SCENE.search(text)) or bool(
+        re.search(r"\bon (?:light|dark|pale|deep) (?:blue|green|gr[ae]y|purple|pink|red)\.?$", text, re.I))
+
+
+def usable_summary(title: str, text: str) -> str:
+    """The feed's summary, or '' when it is only a picture caption or repeats the headline."""
+    text = clean_text(text)
+    if is_image_caption(text):
+        return ""
+    if len(text) < 80 and tokens(text) <= tokens(title):
+        return ""
+    return text
+
+
 def clean_text(raw: str | None) -> str:
     """Strip HTML, decode entities, remove feed boilerplate, collapse whitespace."""
     if not raw:
@@ -57,7 +90,7 @@ def split_sentences(text: str) -> list[str]:
     protected = text
     for i, ab in enumerate(_ABBREV):
         protected = protected.replace(ab, ab.replace(".", f"\u0001{i}\u0001"))
-    parts = re.split(r"(?<=[.!?])[\"'”’)]*\s+(?=[\"“‘(]?[A-Z0-9])", protected)
+    parts = re.sub(r"([.!?][\"'”’)]*)\s+(?=[\"“‘(]?[A-Z0-9])", "\\1\u0002", protected).split("\u0002")
     out = []
     for part in parts:
         part = re.sub(r"\u0001\d+\u0001", ".", part).strip()
@@ -94,6 +127,11 @@ def extractive_summary(text: str, max_chars: int = 420, max_sentences: int = 3) 
             break
     if not chosen:
         return ""
+    if not re.search(r"[.!?…][\"'”’)]*$", chosen[-1]):   # the feed itself was cut off mid-sentence
+        if len(chosen) > 1:
+            chosen.pop()
+        else:
+            chosen[-1] = chosen[-1].rstrip(" ,;:-–—") + "…"
     summary = " ".join(chosen)
     return shorten(summary, max_chars) if len(summary) > max_chars else summary
 

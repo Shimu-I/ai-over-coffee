@@ -78,7 +78,7 @@ class DefaultsTests(unittest.TestCase):
             self.assertEqual(cfg["edition"]["headlines_max"], 5)                # whole section missing in file
             (root / "config" / "config.local.yaml").write_text("edition:\n  headlines_max: 3\n")
             self.assertEqual(config.load_config(root)["edition"]["headlines_max"], 3)
-            self.assertEqual(config.load_config(root)["edition"]["research_max"], 3)
+            self.assertEqual(config.load_config(root)["edition"]["research_max"], 5)
 
 
 if __name__ == "__main__":

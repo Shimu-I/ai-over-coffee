@@ -93,7 +93,7 @@ def _send(conn, cfg, key: str, headlines: list[str], report: RunReport, **kw) ->
 
 
 def run_daily(conn: sqlite3.Connection, cfg: dict[str, Any], root: Path, now: datetime | None = None,
-              **deliver_kw) -> RunReport:
+              send: bool = True, **deliver_kw) -> RunReport:
     report = RunReport()
     now = now or datetime.now(timezone.utc)
     report.say("daily run started")
@@ -115,8 +115,10 @@ def run_daily(conn: sqlite3.Connection, cfg: dict[str, Any], root: Path, now: da
     for note in built.notes:
         report.say("  " + note)
 
-    code = _send(conn, cfg, built.key, built.headlines, report, **deliver_kw)
-    for r in retry_unsent(conn, cfg, now=now, **deliver_kw):
+    code = _send(conn, cfg, built.key, built.headlines, report, **deliver_kw) if send else OK
+    if not send:
+        report.say("not emailed (--no-send)")
+    for r in retry_unsent(conn, cfg, now=now, **deliver_kw) if send else []:
         if r.key != built.key:
             report.say(f"earlier edition {r.key}: {r.message}", logging.INFO if r.status in ("sent", "skipped") else logging.WARNING)
     try:

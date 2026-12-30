@@ -129,6 +129,15 @@ class FetchTests(unittest.TestCase):
         self.assertIsNone(r.status)
         self.assertTrue(r.error)
 
+    def test_hugging_face_daily_papers_become_arxiv_items(self):
+        body = (b'[{"paper": {"id": "2612.46239", "title": "Cast: Serving", "summary": "Agents repeat work.", '
+                b'"submittedOnDailyAt": "2026-12-30T00:00:00.000Z", "authors": [{"name": "A B"}]}}, {"paper": {"id": "../x", "title": "Bad"}}]')
+        (item,) = feeds.parse_feed(body)
+        self.assertEqual((item.url, item.author), ("https://arxiv.org/abs/2612.46239", "A B"))
+        self.assertEqual(item.published.isoformat(), "2026-12-30T00:00:00+00:00")
+        with self.assertRaises(feeds.FeedParseError):
+            feeds.parse_feed(b'[{"nope": 1}]')
+
 
 if __name__ == "__main__":
     unittest.main()

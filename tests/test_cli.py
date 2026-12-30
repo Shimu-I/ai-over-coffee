@@ -98,24 +98,16 @@ class BasicTests(CliTestCase):
     def test_sample_builds_a_pdf_without_any_setup(self):
         code, out = self.run_cli("sample")
         self.assertEqual(code, 0, out)
-        self.assertIn("3 pages", out)
+        self.assertIn("5 pages", out)
         pdfs = list((self.root / "output").glob("SAMPLE-*.pdf"))
         self.assertEqual(len(pdfs), 1)
-        self.assertEqual(len(PdfReader(str(pdfs[0])).pages), 3)
+        self.assertEqual(len(PdfReader(str(pdfs[0])).pages), 5)
 
     def test_sample_send_without_setup_explains_what_to_do_and_keeps_the_pdf(self):
         code, out = self.run_cli("sample", "--send")
         self.assertEqual(code, 1)
         self.assertIn("scripts/aoc setup", out)
         self.assertTrue(list((self.root / "output").glob("SAMPLE-*.pdf")))
-
-    def test_quiz_is_interactive_and_scores(self):
-        answers = iter(["", "y", "", "n", "", "y"])
-        with mock.patch("builtins.input", lambda prompt="": next(answers)):
-            code, out = self.run_cli("quiz", "-n", "3")
-        self.assertEqual(code, 0)
-        self.assertIn("Score: 2/3", out)
-        self.assertEqual(out.count("Answer:"), 3)
 
 
 class SetupTests(CliTestCase):
@@ -160,7 +152,7 @@ class DoctorTests(CliTestCase):
     def test_doctor_before_setup_is_ready_for_samples_but_suggests_setup(self):
         code, out = self.run_cli("doctor")
         self.assertEqual(code, 0, out)
-        self.assertIn("PDF self-test: 3 pages", out)
+        self.assertIn("PDF self-test: 5 pages", out)
         self.assertIn("scripts/aoc setup", out)
 
     def test_doctor_after_setup_reports_private_email_settings(self):
@@ -211,7 +203,7 @@ class EndToEndTests(CliTestCase):
             self.assertEqual(code, 0, out)
             self.assertIn("new articles from 3 sources", out)
             self.assertIn("no feed configured", out)
-            self.assertIn("Brewed real edition: 3 pages", out)
+            self.assertIn("Brewed real edition: 5 pages", out)
             self.assertIn("Sent to me@example.com", out)
 
             self.assertEqual(len(sent), 1)
@@ -221,6 +213,9 @@ class EndToEndTests(CliTestCase):
             self.assertEqual(att.get_content_type(), "application/pdf")
             body = msg.get_body(("plain",)).get_content()
             self.assertIn("Acme Labs releases open-weights reasoning model Orion", body)
+            html = msg.get_body(("html",)).get_content()
+            self.assertIn("Acme Labs releases open-weights reasoning model Orion", html)
+            self.assertIn("To think over", html)
 
             pdf = next((self.root / "output").glob("AI-Over-Coffee-*.pdf"))
             text = " ".join(" ".join((p.extract_text() or "").split()) for p in PdfReader(str(pdf)).pages)
@@ -232,7 +227,7 @@ class EndToEndTests(CliTestCase):
 
             conn = db.init_db(db_path(load_config(self.root), self.root))
             row = conn.execute("SELECT status, kind, page_count, sent_at FROM editions").fetchone()
-            self.assertEqual((row["status"], row["kind"], row["page_count"]), ("sent", "real", 3))
+            self.assertEqual((row["status"], row["kind"], row["page_count"]), ("sent", "real", 5))
             self.assertIsNotNone(row["sent_at"])
             conn.close()
 

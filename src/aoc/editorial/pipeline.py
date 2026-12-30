@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import time
@@ -64,6 +65,17 @@ def validate_pdf(path: Path, pages: int = PAGES, publication: str = "") -> list[
     if reader.pages and publication and publication.lower() not in (reader.pages[0].extract_text() or "").lower():
         problems.append("masthead text not found on page 1")
     return problems
+
+
+def digest(ed: Edition) -> dict[str, Any]:
+    """The part of an edition the email needs."""
+    return {
+        "date": ed.day.strftime("%A, %d %B %Y"), "issue": ed.issue_no,
+        "headlines": [{"title": s.title, "source": s.source, "url": s.url, "summary": s.summary} for s in ed.headlines],
+        "concept": {"name": ed.concept.name, "what": ed.concept.what},
+        "question": {"text": ed.questions[0].text, "about": ed.questions[0].about} if ed.questions else None,
+        "counts": {"also": len(ed.also), "research": len(ed.research), "questions": len(ed.questions)},
+    }
 
 
 def _release_articles(conn: sqlite3.Connection, key: str) -> None:
@@ -151,9 +163,9 @@ def build_edition(
                 _release_articles(conn, key)
                 conn.execute("DELETE FROM editions WHERE edition_date = ?", (key,))
             conn.execute(
-                """INSERT INTO editions(edition_date, pdf_path, status, page_count, built_at, attempts, kind, story_count)
-                   VALUES (?,?,?,?,?,0,?,?)""",
-                (key, str(out_path), "built", pages, utc_now_iso(), kind, story_count),
+                """INSERT INTO editions(edition_date, pdf_path, status, page_count, built_at, attempts, kind, story_count, digest)
+                   VALUES (?,?,?,?,?,0,?,?,?)""",
+                (key, str(out_path), "built", pages, utc_now_iso(), kind, story_count, json.dumps(digest(edition))),
             )
             if kind == "real" and edition.used_article_ids:
                 conn.executemany("UPDATE articles SET used_in_edition = ? WHERE id = ?",

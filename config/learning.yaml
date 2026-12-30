@@ -1,5 +1,5 @@
-# Learning content for the daily brief. Edit freely: add concepts, quiz questions,
-# habits or puzzle words. Patches never overwrite this file (a .new copy is saved
+# Learning content for the daily brief. Edit freely: add concepts, habits
+# or brainstorming questions. Patches never overwrite this file (a .new copy is saved
 # beside it when the shipped version changes).
 #
 # Resource links are real, well-known pages written from memory. Run
@@ -211,20 +211,6 @@ concepts:
     resources:
       - {title: "Survey of Hallucination in Natural Language Generation", url: "https://arxiv.org/abs/2202.03629", kind: paper}
 
-quiz:
-  - {q: "What does GPT stand for?", a: "Generative Pre-trained Transformer."}
-  - {q: "In a language model, what is a token?", a: "A small chunk of text the model reads and writes. It is often a word piece, not a whole word."}
-  - {q: "What is overfitting?", a: "When a model memorises its training data and does poorly on new data."}
-  - {q: "What does RAG stand for, and what does it do?", a: "Retrieval-Augmented Generation: it looks up documents first and gives them to the model."}
-  - {q: "What is a context window?", a: "The maximum amount of text, counted in tokens, a model can consider at once."}
-  - {q: "What does quantization do?", a: "Stores a model's numbers with fewer bits, so it is smaller and faster to run."}
-  - {q: "What is inference?", a: "Running an already-trained model to get outputs, as opposed to training it."}
-  - {q: "What is an embedding?", a: "A list of numbers representing meaning, so similar things sit close together."}
-  - {q: "In a mixture-of-experts model, what does the router do?", a: "Sends each token to a few specialist sub-networks, so only part of the model runs."}
-  - {q: "What is a hallucination in an AI answer?", a: "A fluent statement that is false or unsupported by any source."}
-  - {q: "What does fine-tuning mean?", a: "Continuing to train a pretrained model on a smaller, specialised dataset."}
-  - {q: "What does a higher sampling temperature do?", a: "Makes the model's word choices more random and varied; lower is more predictable."}
-
 habits:
   - "Explain today's top story to a friend, or a rubber duck, in two sentences."
   - "Write down one question today's news leaves unanswered."
@@ -243,8 +229,56 @@ habits:
   - "Check one number in today's news against its original source."
   - "Save one resource from the study list to your reading list."
 
-puzzle_words: [TOKEN, MODEL, AGENT, ATTENTION, EMBEDDING, INFERENCE, REASONING, DIFFUSION, BENCHMARK,
-  QUANTIZE, GRADIENT, NEURON, LAYER, WEIGHTS, PROMPT, CONTEXT, VECTOR, TENSOR, EPOCH, BATCH, TRAIN,
-  TUNING, ADAPTER, ROUTER, EXPERT, SPARSE, DENSE, ALIGN, REWARD, POLICY, LATENCY, KERNEL, CACHE,
-  SAMPLING, DECODER, ENCODER, VISION, SPEECH, DATASET, CORPUS, SYNTHETIC, RETRIEVAL, GROUNDED, SAFETY,
-  ACCURACY, PRECISION, RECALL, OVERFIT, SCALING, COMPUTE, CLUSTER, OPEN, LORA, SEARCH, TEXT, IMAGE]
+# Questions for the last page. Each one is printed next to the story it is about, so write
+# "this" or "it" and it will read naturally. The group is the kind of story; "concept" is for the
+# concept of the day, "connect" for a pair of front-page stories, "general" fills any gaps.
+brainstorm:
+  open:
+    - "Now that anyone can run this, what would you build with it that a paid API would never let you do?"
+    - "Who gains most from this being open, and who quietly loses?"
+    - "If you had one weekend and this release, what is the smallest useful thing you could ship?"
+  policy:
+    - "Which rule here would actually change what an engineer does on Monday morning?"
+    - "Who is missing from this story, and what would they say about it?"
+    - "How would you test whether this makes anyone safer, rather than just busier?"
+  business:
+    - "What has to be true in three years for this money to look well spent?"
+    - "If you were the smaller competitor, what would you do this week in response?"
+    - "Who is really paying here, and what do they expect to get back?"
+  compute:
+    - "If this kind of computing became ten times cheaper, what would people do that nobody bothers with today?"
+    - "Where does the bottleneck move next once this one is solved?"
+    - "Which project have you ruled out for cost that this might bring back?"
+  research:
+    - "What is the simplest experiment that could prove this result wrong?"
+    - "Where would this idea break first if you tried it on your own data?"
+    - "What would you need to see before you built something that depends on it?"
+    - "Can you explain the main idea to a twelve-year-old without using a technical word?"
+  model:
+    - "What could you hand over to this that you would still want to check yourself, and how would you check?"
+    - "Which everyday task gets noticeably better because of this, and which only looks better in a demo?"
+    - "What would a fair test of this look like, using work you did last week?"
+    - "If this works as described, what skill becomes more valuable, not less?"
+  company:
+    - "What did the announcement leave out that you would ask in the first five minutes?"
+    - "What problem did they have, and would you have solved it the same way?"
+    - "What would make you switch to this from what you use now?"
+  industry:
+    - "What would the opposite headline look like, and how likely is it?"
+    - "Which part of this will still matter in a year, and which part is just this week?"
+    - "Whose daily work changes because of this, and do they know yet?"
+  concept:
+    - "Where have you already met this idea without knowing its name?"
+    - "What everyday comparison would you use to teach this to a friend?"
+    - "What question about this would you be slightly embarrassed to ask out loud?"
+  connect:
+    - "Put these two side by side: does one make the other more likely, or harder?"
+    - "What product would only make sense in a world where both of these are true?"
+    - "If only one of these mattered in five years, which would it be, and why?"
+  general:
+    - "Which claim in today's paper would you most like to see evidence for?"
+    - "What story should have been in today's paper but was not?"
+    - "What did you believe about AI a year ago that you no longer believe?"
+    - "What is one small thing you could try today because of something you read here?"
+    - "Which story would you bring up at dinner, and what would you ask the table?"
+    - "What are you avoiding learning, and what would the first ten minutes look like?"

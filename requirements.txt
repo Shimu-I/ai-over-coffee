@@ -1,4 +1,5 @@
-# Only what the code actually uses.
-PyYAML>=6.0        # configuration and learning content
-reportlab>=4.0     # PDF layout and QR codes (pure Python)
-pypdf>=4.0         # re-opens each finished PDF to check it
+# Only what the code actually uses. Minimums are the current stable releases;
+# Dependabot opens a pull request when a newer one appears.
+PyYAML>=6.0.4      # configuration and learning content
+reportlab>=5.2.0   # PDF layout and QR codes (pure Python)
+pypdf>=7.4.2       # re-opens each finished PDF to check it
