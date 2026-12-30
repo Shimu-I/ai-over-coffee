@@ -76,7 +76,7 @@ notes. To share the paper, send only the PDF: the key is not in it.
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
   A[46 public sources] --> B[Collect]
   B --> C[Merge the same news]
   C --> D[Score and choose]

@@ -93,9 +93,12 @@ More in the [roadmap](docs/roadmap.md) and [ideas](docs/ideas.md).
 - **[Shimu-I](https://github.com/Shimu-I)**: idea, direction, product decisions and testing
 - **Claude** (Anthropic): code, design and documentation, working with Shimu-I in Claude Code
 
-## Guide
+## Documentation
 
-Why it is needed, how to use it each day and how it works: **[docs/GUIDE.md](docs/GUIDE.md)**.
+- **[Guide](docs/GUIDE.md)**: why it is needed, how to use it each day and how it works
+- **[Software architecture](docs/ARCHITECTURE.md)**: the parts, the data and how they fit together
+- **[Engineering decisions](docs/ENGINEERING-DECISIONS.md)**: what we chose, and why
+- **[Problems and solutions](docs/PROBLEMS-AND-SOLUTIONS.md)**: what went wrong, and how we fixed it
 
 ## Reproduction
 

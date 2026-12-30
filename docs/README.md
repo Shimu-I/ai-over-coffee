@@ -5,6 +5,9 @@ Everything here is numbered so the story reads in order.
 | Folder / file | What it holds |
 |---|---|
 | [GUIDE.md](GUIDE.md) | **Start here**: why this exists, how to use it each day, and how it works |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How the software is built: parts, data, security and failures |
+| [ENGINEERING-DECISIONS.md](ENGINEERING-DECISIONS.md) | The main choices, the alternatives, and what each costs |
+| [PROBLEMS-AND-SOLUTIONS.md](PROBLEMS-AND-SOLUTIONS.md) | What went wrong while building it, and how it was solved |
 | [STRUCTURE.md](STRUCTURE.md) | The folder layout and the rules for where things go |
 | [REPRODUCTION.md](REPRODUCTION.md) | How to run your own copy, step by step |
 | [decisions/](decisions/) | One short file per decision we took, numbered `NNNN-slug.md` |
