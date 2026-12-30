@@ -19,7 +19,7 @@ def numbered(folder: Path, width: int):
 
 class DocsTests(unittest.TestCase):
     def test_core_files_exist(self):
-        for name in ("README.md", "STRUCTURE.md", "roadmap.md"):
+        for name in ("README.md", "STRUCTURE.md", "roadmap.md", "features.md", "ideas.md"):
             self.assertTrue((DOCS / name).is_file(), name)
 
     def test_decisions_are_consecutive(self):

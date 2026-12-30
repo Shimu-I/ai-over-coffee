@@ -1,7 +1,6 @@
 # AI Over Coffee - main configuration.
-# Every key here is optional: anything you delete falls back to a safe default
-# built into the code. Patches never overwrite this file; when the shipped
-# version changes you get a config.yaml.new beside it to compare.
+# Edit freely: patches never overwrite this file (a new version is saved as
+# config.yaml.new if the shipped default changes).
 # Machine-specific overrides can go in config/config.local.yaml (git-ignored).
 
 publication:
@@ -11,7 +10,7 @@ publication:
 schedule:
   timezone: "Asia/Dhaka"
   collect_every_minutes: 60
-  edition_time: "06:30"          # build and send, local time (used by the scheduler patch)
+  edition_time: "06:30"        # build and send, local time
   health_check_time: "08:00"
 
 paths:
@@ -20,31 +19,17 @@ paths:
   output_dir: "output"
   database: "data/aoc.db"
 
-collect:
-  workers: 8                     # feeds fetched in parallel
-  timeout_seconds: 12
-  retries: 1                     # one quick retry on network errors and 5xx
-  max_items_per_feed: 80
-  max_age_days: 14               # older items are not stored
-
-edition:
-  lookback_hours: 48             # only stories from this window can appear
-  headlines_max: 5
-  headlines_min_score: 5.0       # raise it for a pickier front page
-  research_max: 3
-  also_max: 6
-  summary_chars: 420
-
-email:
-  subject_prefix: "AI Over Coffee"
-  retries: 3
-  retry_delays_seconds: [10, 30]
-  retry_unsent_within_days: 3
-
 retention:
   keep_pdfs_days: 90
   keep_article_text_days: 60
   keep_logs_days: 30
 
 health:
-  source_failure_alert_after: 3  # consecutive failed fetches
+  source_failure_alert_after: 3  # consecutive failed fetches before a source is flagged
+  collect_stale_hours: null      # alert if no successful collection for this long (null = 3x the interval)
+  edition_grace_minutes: 90      # alert if today's edition is still missing this long after edition_time
+  gap_hours: 6                   # report a pause in collection longer than this
+  quiet_source_days: 14          # flag a feed that answers but has had nothing new for this long
+  disk_alert_mb: 500
+  disk_warn_mb: 2000
+  alert_repeat_hours: 24         # the same alert is not emailed again within this time

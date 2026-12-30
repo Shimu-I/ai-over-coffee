@@ -18,6 +18,7 @@ class DeliverResult:
     key: str
     status: str   # sent | skipped | failed | blocked
     message: str
+    permanent: bool = False   # True when retrying cannot help (needs a human)
 
 
 def _subject(cfg: dict[str, Any], key: str, kind: str) -> str:
@@ -53,13 +54,14 @@ def deliver_edition(
 ) -> DeliverResult:
     row = conn.execute("SELECT * FROM editions WHERE edition_date = ?", (key,)).fetchone()
     if row is None or not row["pdf_path"] or not Path(row["pdf_path"]).is_file():
-        return DeliverResult(key, "failed", "The PDF for this edition is missing, so there is nothing to send.")
+        return DeliverResult(key, "failed", "The PDF for this edition is missing, so there is nothing to send.", permanent=True)
     if row["status"] == "sent" and not force:
         return DeliverResult(key, "skipped", f"Already sent on {row['sent_at']}. Nothing was sent again (use --force to resend).")
     settings = settings or MailSettings.from_env()
     missing = settings.missing()
     if missing:
-        return DeliverResult(key, "blocked", "Email is not set up yet (missing: " + ", ".join(missing) + "). Run: scripts/aoc setup")
+        return DeliverResult(key, "blocked", "Email is not set up yet (missing: " + ", ".join(missing) + "). Run: scripts/aoc setup",
+                             permanent=True)
 
     msg = build_message(settings, Path(row["pdf_path"]), _subject(cfg, key, row["kind"]),
                         default_body(row["kind"], headlines))
@@ -79,7 +81,8 @@ def deliver_edition(
                          "WHERE edition_date=?", (res.attempts, res.error, key))
     if res.ok:
         return DeliverResult(key, "sent", f"Sent to {', '.join(settings.recipients)} (attempt {res.attempts}).")
-    return DeliverResult(key, "failed", f"{res.error} The PDF is kept; run  scripts/aoc retry  to try again later.")
+    return DeliverResult(key, "failed", f"{res.error} The PDF is kept; run  scripts/aoc retry  to try again later.",
+                         permanent=res.permanent)
 
 
 def retry_unsent(conn: sqlite3.Connection, cfg: dict[str, Any], now: datetime | None = None, **kw) -> list[DeliverResult]:

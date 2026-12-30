@@ -139,3 +139,16 @@ def send_email(
             pass
         return SendResult(True, attempt)
     return SendResult(False, retries, last)
+
+
+def build_plain_message(settings: MailSettings, subject: str, body: str) -> EmailMessage:
+    """A short text-only email (used for health alerts)."""
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = settings.sender
+    msg["To"] = ", ".join(settings.recipients)
+    msg["Date"] = formatdate(localtime=True)
+    domain = settings.sender.split("@")[-1] if "@" in settings.sender else "localhost"
+    msg["Message-ID"] = make_msgid(domain=domain)
+    msg.set_content(body)
+    return msg

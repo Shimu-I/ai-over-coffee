@@ -22,6 +22,19 @@ scripts/aoc brew --send         # collect + build today's edition + email it
 Everything runs through `scripts/aoc`, which uses the project's own `.venv`.
 Run `scripts/aoc --help` for the full list, or try `scripts/aoc quiz` for a coffee break.
 
+## Run it by itself
+
+```bash
+scripts/aoc schedule install --dry-run   # see exactly what will be created
+scripts/aoc schedule install             # hourly collection, 06:30 edition, 08:00 health check
+loginctl enable-linger $USER             # so it also runs while you are logged out
+scripts/aoc schedule status              # next and last runs
+scripts/aoc health                       # is everything healthy?
+```
+
+A run missed while the laptop was off or asleep happens as soon as it is back. You only hear
+from it by email when something needs you.
+
 ## Where to look
 
 | You want | Read |
@@ -29,7 +42,8 @@ Run `scripts/aoc --help` for the full list, or try `scripts/aoc quiz` for a coff
 | The folder layout and rules | [docs/STRUCTURE.md](docs/STRUCTURE.md) |
 | Why things are the way they are | [docs/decisions/](docs/decisions/) |
 | What each patch changed | [docs/patches/](docs/patches/) |
-| What is coming next | [docs/roadmap.md](docs/roadmap.md) |
+| What it does today | [docs/features.md](docs/features.md) |
+| What is coming next, and ideas | [docs/roadmap.md](docs/roadmap.md), [docs/ideas.md](docs/ideas.md) |
 | Which patches you applied, committed and pushed | `scripts/aoc patches` (ledger in `.patch-history/`, git-ignored) |
 
 ## Updating

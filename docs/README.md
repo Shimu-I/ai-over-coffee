@@ -7,10 +7,13 @@ Everything here is numbered so the story reads in order.
 | [STRUCTURE.md](STRUCTURE.md) | The folder layout and the rules for where things go |
 | [decisions/](decisions/) | One short file per decision we took, numbered `NNNN-slug.md` |
 | [patches/](patches/) | One file per patch, numbered `NNN-slug.md`: what changed, how it was tested |
+| [features.md](features.md) | What the paper does today, and how to check the schedule yourself |
 | [roadmap.md](roadmap.md) | What is planned next (a plan, not a promise) |
+| [ideas.md](ideas.md) | Parking lot of future ideas, not scheduled |
 
 ## Conventions
 
+- `features.md` and `ideas.md` are living documents: updated in place, not numbered.
 - Decision files are numbered from `0001` with no gaps. Never rewrite history:
   if a decision changes, add a new file and mark the old one `Superseded by`.
 - Every patch ships its own note in `patches/` and any new decisions in
@@ -33,9 +36,13 @@ Everything here is numbered so the story reads in order.
 - [0012 Every edition has three pages, ending in the daily brief](decisions/0012-three-pages-and-the-daily-brief.md)
 - [0013 Stories are quoted, not rewritten, and never repeated](decisions/0013-quote-dont-rewrite-and-never-repeat.md)
 - [0014 Collection is parallel and one bad source never stops it](decisions/0014-parallel-collection-failures-are-data.md)
+- [0015 The schedule is three systemd user timers that catch up after sleep or shutdown](decisions/0015-systemd-user-timers-with-catch-up.md)
+- [0016 Unattended runs: exit codes, retries and one-at-a-time](decisions/0016-unattended-runs-exit-codes-and-locking.md)
+- [0017 Health checks, quiet alerts and an honest promise about coverage](decisions/0017-health-checks-alerts-and-honest-coverage.md)
 
 ## Patches
 
 - [001 Project skeleton, config, SQLite schema and source probe](patches/001-project-skeleton.md)
 - [002 Folder rules, docs, ledger and a smarter apply script](patches/002-structure-docs-applier.md)
 - [003 First edition end to end: collect, rank, 3-page PDF, email](patches/003-first-edition-end-to-end.md)
+- [004 Schedule, health checks and recovery](patches/004-schedule-health-and-recovery.md)

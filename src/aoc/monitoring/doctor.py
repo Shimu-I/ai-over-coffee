@@ -25,7 +25,7 @@ def _ver(mod) -> str:
     return str(getattr(mod, "__version__", getattr(mod, "Version", "")))
 
 
-def run_doctor(root: Path, online: bool = False) -> list[Check]:
+def run_doctor(root: Path, online: bool = False, runner=None) -> list[Check]:
     checks: list[Check] = []
     add = lambda *a: checks.append(Check(*a))  # noqa: E731
 
@@ -91,6 +91,24 @@ def run_doctor(root: Path, online: bool = False) -> list[Check]:
                 f"Run: chmod 600 {where}  (or move it to ~/.config/ai-over-coffee/env if this drive ignores permissions)")
         else:
             add("Email settings", "ok", f"complete, stored privately in {where}")
+
+    try:
+        from .. import scheduler
+        run = runner or scheduler.default_runner
+        state = scheduler.timers_state(run)
+        if state == "active":
+            linger = scheduler.linger_enabled(run)
+            if linger is False:
+                add("Schedule", "warn", "morning timers are on, but only while you are logged in",
+                    "Run: loginctl enable-linger $USER")
+            else:
+                add("Schedule", "ok", "morning timers are on (collect hourly, edition and health checks each morning)")
+        elif state == "unavailable":
+            add("Schedule", "warn", "systemd user services are not available in this session", "")
+        else:
+            add("Schedule", "warn", "the automatic morning schedule is not switched on", "Run: scripts/aoc schedule install")
+    except Exception as exc:  # noqa: BLE001
+        add("Schedule", "warn", f"could not check: {exc}"[:150], "")
 
     if fonts is not None and cfg is not None:
         try:

@@ -6,7 +6,8 @@ ai-over-coffee/
     config.yaml        schedule, paths, collection and edition settings (all optional)
     sources.yaml       the list of news sources
     learning.yaml      concepts, study links, quiz, habits and puzzle words
-  docs/              this documentation (numbered decisions and patch notes)
+  docs/              this documentation: numbered decisions and patch notes,
+                     plus living features.md, ideas.md and roadmap.md
     decisions/
     patches/
   src/aoc/           the application, one subpackage per pipeline stage

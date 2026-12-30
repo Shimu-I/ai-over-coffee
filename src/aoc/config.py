@@ -26,7 +26,16 @@ DEFAULTS: dict[str, Any] = {
         "database": "data/aoc.db",
     },
     "retention": {"keep_pdfs_days": 90, "keep_article_text_days": 60, "keep_logs_days": 30},
-    "health": {"source_failure_alert_after": 3},
+    "health": {
+        "source_failure_alert_after": 3,   # consecutive failed fetches before a source is flagged
+        "collect_stale_hours": None,       # alert if no successful collection for this long (None = 3x the interval)
+        "edition_grace_minutes": 90,       # alert if today's edition is still missing this long after edition_time
+        "gap_hours": 6,                    # report a pause in collection longer than this
+        "quiet_source_days": 14,           # flag a feed that answers but has had nothing new for this long
+        "disk_alert_mb": 500,
+        "disk_warn_mb": 2000,
+        "alert_repeat_hours": 24,          # the same alert is not emailed again within this time
+    },
     "collect": {
         "workers": 8,
         "timeout_seconds": 12,

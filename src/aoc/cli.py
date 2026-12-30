@@ -243,6 +243,90 @@ def cmd_retry(_a: argparse.Namespace) -> int:
     return 0 if all(r.status in ("sent", "skipped") for r in results) else 1
 
 
+# ---- unattended jobs, health and schedule ------------------------------------------------
+
+def _print_run(report) -> None:
+    for line in report.lines:
+        print(("  " + line.strip()) if line.startswith("  ") else ui.dim("- " + line))
+    mark = {0: ui.ok, 1: ui.warn, 3: ui.bad}.get(report.exit_code, ui.bad)
+    print(mark({0: "Done.", 1: "Temporary trouble; it will try again.", 3: "Needs your attention."}.get(report.exit_code, "Failed.")))
+
+
+def _run_job(name: str) -> int:
+    from .runner import run_daily, run_lock, run_tick
+    root, cfg, conn = _open_db()
+    load_env(root)
+    with run_lock(root) as got:
+        if not got:
+            print(ui.warn("Another AI Over Coffee job is running right now, so this one did nothing."))
+            conn.close()
+            return 0
+        report = (run_daily if name == "daily" else run_tick)(conn, cfg, root)
+    _print_run(report)
+    conn.close()
+    return report.exit_code
+
+
+def cmd_daily(_a: argparse.Namespace) -> int: return _run_job("daily")
+def cmd_tick(_a: argparse.Namespace) -> int: return _run_job("tick")
+
+
+def cmd_health(args: argparse.Namespace) -> int:
+    from . import scheduler
+    from .monitoring.health import format_report, notify_if_needed, run_health
+    root, cfg, conn = _open_db()
+    load_env(root)
+    report = run_health(conn, cfg, root, scheduler_state=scheduler.timers_state())
+    print(ui.banner("Health check"))
+    print(format_report(report) if report.problems else ui.ok("Everything looks healthy."))
+    if args.notify:
+        print("\n" + ui.dim("alert email: " + notify_if_needed(cfg, root, report)))
+    conn.close()
+    return 2 if report.alerts else 0
+
+
+def cmd_housekeeping(_a: argparse.Namespace) -> int:
+    from .maintenance import housekeeping
+    root, cfg, conn = _open_db()
+    print(ui.ok(housekeeping(conn, cfg, root).summary()))
+    conn.close()
+    return 0
+
+
+def cmd_schedule(args: argparse.Namespace) -> int:
+    from . import scheduler
+    root = project_root()
+    cfg = load_config(root)
+    if args.action == "install":
+        res = scheduler.install(cfg, root, dry_run=args.dry_run, enable_linger=args.enable_linger)
+        for line in res.lines:
+            print(line)
+        if res.ok and not args.dry_run:
+            print("\n" + ui.ok("The paper will now brew itself every morning.") + "  Check anytime: scripts/aoc schedule status")
+        return 0 if res.ok else 1
+    if args.action == "uninstall":
+        res = scheduler.uninstall()
+        for line in res.lines:
+            print(ui.ok(line))
+        return 0
+    state = scheduler.timers_state()
+    if state == "unavailable":
+        print(ui.warn("systemd user services are not available in this session."))
+        return 1
+    print(ui.banner("Schedule"))
+    for row in scheduler.status():
+        print(f"  {row['job']:<7} {row['enabled']:<14} {row['active']:<9} next: {row['next']:<34} last: {row['last_trigger']}")
+        print(ui.dim(f"          last result: {row['last_result']} (exit {row['last_exit']})"))
+    linger = scheduler.linger_enabled(scheduler.default_runner)
+    print("\n" + (ui.ok("linger is on: runs even when you are logged out") if linger else
+                  ui.warn("linger is off: run  loginctl enable-linger $USER  so it runs when you are logged out") if linger is False
+                  else ui.dim("linger state unknown")))
+    if state != "active":
+        print(ui.warn("The schedule is not fully on. Run: scripts/aoc schedule install"))
+        return 1
+    return 0
+
+
 # ---- fun and checks ------------------------------------------------------------------
 
 def cmd_quiz(args: argparse.Namespace) -> int:
@@ -294,6 +378,9 @@ def cmd_check_links(_a: argparse.Namespace) -> int:
     return 1 if bad else 0
 
 
+LOGGED_COMMANDS = {"daily", "tick", "health", "housekeeping", "brew", "collect", "edition", "retry"}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aoc", description="AI Over Coffee: the AI world, one morning at a time")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -325,10 +412,26 @@ def main(argv: list[str] | None = None) -> int:
     add("sample", "build an edition from made-up test data (no news needed)", cmd_sample, send, opn, force)
     add("brew", "collect, build today's edition and optionally send it", cmd_brew, send, opn, rebuild, force)
     add("retry", "send editions that were built but not delivered", cmd_retry)
+    add("daily", "collect, build and email today's edition (what the morning timer runs)", cmd_daily)
+    add("tick", "hourly upkeep: collect, send anything unsent, catch up a missed edition", cmd_tick)
+    add("health", "check that everything is healthy", cmd_health,
+        ("--notify", {"action": "store_true", "help": "email an alert if something needs attention (once a day)"}))
+    add("housekeeping", "delete old PDFs, articles and logs", cmd_housekeeping)
+    p_sched = sub.add_parser("schedule", help="switch the automatic morning schedule on or off")
+    p_sched.add_argument("action", choices=["install", "uninstall", "status"])
+    p_sched.add_argument("--dry-run", action="store_true", help="show what install would do, change nothing")
+    p_sched.add_argument("--enable-linger", action="store_true", help="also run loginctl enable-linger")
+    p_sched.set_defaults(func=cmd_schedule)
     add("quiz", "interactive coffee-break quiz", cmd_quiz, ("-n", {"type": int, "default": 3, "help": "questions"}))
     add("check-links", "verify the learning links still load", cmd_check_links)
     add("version", "print version", lambda _a: print(__version__) or 0)
     args = parser.parse_args(argv)
+    if args.command in LOGGED_COMMANDS:
+        try:
+            from .logsetup import setup_logging
+            setup_logging(project_root())
+        except Exception:  # noqa: BLE001 - logging trouble must never stop the paper
+            pass
     return int(args.func(args))
 
 
