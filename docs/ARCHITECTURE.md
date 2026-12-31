@@ -30,7 +30,7 @@ flowchart TD
 | History | Articles seen, editions printed, reports sent | SQLite, one file |
 | Scheduler | Start the program each morning | GitHub Actions `cron` |
 | Delivery | Send the paper and reports | SMTP with a Gmail App Password |
-| Notebook page | Show an edition, take marks and answers | Plain HTML, CSS and JavaScript, with Three.js for the cup, on GitHub Pages |
+| Notebook page | Show an edition, take marks and answers | Plain HTML, CSS and JavaScript on GitHub Pages |
 | Notebook storage | Keep marks and answers | PostgreSQL on Supabase |
 
 ## The daily run
@@ -140,8 +140,9 @@ The page cannot reach these tables directly. It can only call five functions, an
 
 - `scripts/site_photos.py` makes small web copies of the photos each time the page is published. The date decides which ones
   an edition shows.
-- `cup.js` draws the 3D cup with a cut-down copy of Three.js, kept in `site/vendor/`. It loads after the page works, so the
-  page never waits for it, and it rests when it is off the screen.
+- The cup is seven pictures of a 3D cup, from empty to full, in `site/cup/`. The browser only moves and fades them. The 3D cup itself
+  is in `design/cup/`, and `scripts/cup_pictures.py` takes the pictures again after a change.
+- The page asks for everything it needs at the same time, and counts the dashboard only when it is opened.
 - The key arrives in the part of the link after `#`, which browsers do not send to the web server. The page stores it on
   the device and removes it from the address bar.
 - Each change is kept on the device first, then sent. If sending fails, it is tried again later.

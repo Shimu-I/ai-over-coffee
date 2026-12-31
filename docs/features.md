@@ -34,7 +34,7 @@ A quiet news day says so instead of padding. Tap any story, paper or study item 
 
 ## Reading notebook and reports (optional)
 Switched on with the steps in [REPRODUCTION.md](REPRODUCTION.md), part 4.
-- A page for each edition that anyone can read, with your photos and a 3D cup that fills as you read: one bean per story, and latte art
+- A page for each edition that anyone can read, with your photos and a cup that fills as you read: one bean per story, and latte art
   when all are read. It is skipped on devices that cannot show it or ask for less motion.
 - On that page, mark stories read or postponed, answer the questions, tick the to-dos. It saves as you type,
   keeps unsent changes on the device when there is no connection, and lists what you postponed in the last 30 days.
@@ -42,9 +42,11 @@ Switched on with the steps in [REPRODUCTION.md](REPRODUCTION.md), part 4.
   `scripts/aoc report` shows the last 7 days; `--month` this month; `--send` emails it.
 
 - Every past paper, by month. **Open this day** brings back that day's stories and answers, and **PDF** opens the paper itself.
-- **Older, still worth reading**, on the page only: each day four strong stories from recent weeks that were not in the paper,
+- **Worth reading**, on the page only: each day four strong stories from recent weeks that were not in the paper,
   and one landmark from [config/landmarks.yaml](../config/landmarks.yaml). They do not count in your totals or reports.
-- Three parts, one tap apart: **Today**, **My progress** and **Past papers**.
+- Four parts, one tap apart in the menu at the top: **Today**, **Worth reading**, **My progress** and **Past papers**. Buttons
+  below the header go to each section of the part you are in.
+- **Month by month**: stories read, active days, answers and to-dos for every month and year since the first paper.
 - A read-only dashboard on that page: days active, days in a row, totals, and a calendar where each day's cup fills with the
   share of stories you read. It updates as you mark, type and tick.
 

@@ -57,10 +57,16 @@ If the connection drops while the notebook is open, your changes stay on that de
 Press **Past papers**. Every paper is there by month, with its number, date and main headline. **Open this day** shows that
 day's stories and your answers. **PDF** opens the paper itself. **Older** and **Newer** at the top move one paper at a time.
 
+### Older news worth reading
+
+Press **Worth reading**. It has a few strong stories from recent weeks that were not in your paper, one landmark in AI, and the
+picks from the 30 days before.
+
 ### Your dashboard
 
 Press **My progress**. **Your dashboard** shows how many days you were active, your longest run of days, your
 totals, and a calendar with one cup for each day's paper. You cannot edit it. It counts what you do on the page, straight away.
+**Month by month** below it keeps every month and year since your first paper.
 
 ### Is the paper healthy?
 

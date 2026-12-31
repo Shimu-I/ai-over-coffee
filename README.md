@@ -21,7 +21,7 @@ The front page changes its photo every day:
 
 The reading notebook on a phone, and its dashboard:
 
-<img src="docs/images/notebook-phone.jpg" alt="The notebook, with a 3D cup that fills as you read and the day's totals" width="280"> <img src="docs/images/notebook-dashboard.jpg" alt="The dashboard, with days active and totals" width="280">
+<img src="docs/images/notebook-phone.jpg" alt="The notebook, with a cup that fills as you read and the day's totals" width="280"> <img src="docs/images/notebook-dashboard.jpg" alt="The dashboard, with days active and totals" width="280">
 
 The stories in these pictures are made up.
 
@@ -42,7 +42,7 @@ each week and month.
 | Settings | YAML (PyYAML) |
 | Automation, CI/CD | GitHub Actions, Dependabot, Ruff, unittest |
 | Email | SMTP with a Gmail App Password |
-| Notebook (optional) | Plain HTML, CSS and JavaScript with Three.js on GitHub Pages, with PostgreSQL on Supabase |
+| Notebook (optional) | Plain HTML, CSS and JavaScript on GitHub Pages, with PostgreSQL on Supabase |
 
 ## Problem and solution
 
@@ -65,12 +65,12 @@ The last page asks you to think about what you read, and the notebook shows whet
 - **Tap to read**: every story, paper and study item opens its original.
 - **No repeats**: one event is one story, and a printed story never comes back.
 - **Questions you can answer**: type and tick in the PDF itself, or in the notebook, which saves as you type.
-- **A cup that fills as you read**: in the notebook, each story you read drops a bean into a 3D cup.
+- **A cup that fills as you read**: in the notebook, each story you read drops a bean into the cup.
 - **Open to everyone**: anyone can read the notebook without an account. Your own answers and marks stay behind your key.
 - **Older news worth reading**: the notebook adds a few strong stories from recent weeks and one landmark in AI each day.
 - **Every past paper**: open any earlier day from the notebook, with its answers and its PDF. Each file is named with the
   paper's number, date and main headline.
-- **A reading dashboard**: days active, days in a row, totals and a calendar, updated as you use the notebook.
+- **A reading dashboard**: days active, days in a row, totals, a calendar, and a record of every month and year.
 - **Reading reports**: read, postponed and missed stories, by subject, every week and month (needs the notebook).
 - **A health check**: five times a day it checks that the paper was sent and that everything around it works. The notebook
   shows the result, and you get an email if something is wrong.
