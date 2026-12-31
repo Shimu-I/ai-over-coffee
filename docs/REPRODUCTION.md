@@ -46,7 +46,7 @@ The time is in `.github/workflows/daily.yml` (`cron`, in UTC), and the time zone
 To keep the PDFs on your computer too, sign in to the [GitHub CLI](https://cli.github.com) with `gh auth login`, then:
 
 ```bash
-scripts/aoc schedule install --cloud    # checks hourly, saves to Documents/AI Over Coffee
+scripts/aoc schedule install --cloud    # checks hourly, saves to the papers folder
 scripts/aoc sync                        # or fetch them now
 scripts/aoc health
 ```

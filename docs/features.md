@@ -67,7 +67,7 @@ Choose one:
 - **Missed starts**: if GitHub never starts the job, Supabase can start it at 06:00 (optional), and so does a computer
   with the hourly download set up.
 - **Cloud** (free, no computer needed): GitHub builds the paper each morning. `scripts/aoc schedule install --cloud`
-  makes this machine download new PDFs to `Documents/AI Over Coffee` whenever it is on and online. A file is named like
+  makes this machine download new PDFs to the project's `papers` folder whenever it is on and online. A file is named like
   `No. 3, 1 January 2027, Main headline.pdf`.
 - **Local**: `scripts/aoc schedule install` switches on hourly collection, the 06:30 edition (Asia/Dhaka)
   and a health check at 08:00. Runs missed while the laptop was off happen as soon as it is back.

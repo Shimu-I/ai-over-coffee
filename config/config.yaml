@@ -36,7 +36,7 @@ health:
 
 cloud:
   repo: null                             # owner/name on GitHub; null = read it from the git remote
-  folder: "~/Documents/AI Over Coffee"   # where `aoc sync` keeps the PDFs (a Google Drive folder works too)
+  folder: "papers"                       # where `aoc sync` keeps the PDFs, inside the project (a Google Drive folder works too)
   start_missed_after: "07:30"            # `aoc sync` starts today's paper if GitHub has not by then
 
 # Notes to yourself, shown at the top of the morning email on the given days.

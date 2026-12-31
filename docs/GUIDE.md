@@ -153,7 +153,7 @@ can feel general.
 | Code, settings and photos | The GitHub repository, which is public |
 | Each day's PDF | Your email, and GitHub for 90 days (signed-in GitHub users can download it there) |
 | Every PDF, to open on any day | Your Supabase project. Anyone can read them there. The notebook's **Past papers** opens them |
-| Copies on your computer | `Documents/AI Over Coffee`, if you switched that on. Named with number, date and headline |
+| Copies on your computer | The project's `papers` folder, if you switched that on. Named with number, date and headline |
 | Marks and answers | A private Supabase database, opened only with your key |
 | Passwords and the notebook key | GitHub's encrypted secrets |
 

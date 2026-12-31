@@ -445,7 +445,7 @@ function draw() {
   if (papers.length) {
     part("shelf", "Past papers", "Go back to any day.", shelf(), "papers");
     $("part-shelf").querySelector(".grid").prepend(el("p", { className: "saved" }, el("b", { textContent: "Where they are saved: " }),
-      "here in your notebook, and on your computer in Documents / AI Over Coffee. Each file has the paper's number, date and main headline as its name."));
+      "here in your notebook, and on your computer in the project's papers folder. Each file has the paper's number, date and main headline as its name."));
   }
   $("pdf").hidden = !papers.find((p) => p.day === day)?.kept;
   if (healthState()) part("health", "Health check", "Is your paper being sent?", healthTiles(), "progress");
