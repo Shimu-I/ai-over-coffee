@@ -42,6 +42,8 @@ Switched on with the steps in [REPRODUCTION.md](REPRODUCTION.md), part 4.
   `scripts/aoc report` shows the last 7 days; `--month` this month; `--send` emails it.
 
 - Every past paper, by month. **Open this day** brings back that day's stories and answers, and **PDF** opens the paper itself.
+- **Older, still worth reading**, on the page only: each day four strong stories from recent weeks that were not in the paper,
+  and one landmark from [config/landmarks.yaml](../config/landmarks.yaml). They do not count in your totals or reports.
 - Three parts, one tap apart: **Today**, **My progress** and **Past papers**.
 - A read-only dashboard on that page: days active, days in a row, totals, and a calendar where each day's cup fills with the
   share of stories you read. It updates as you mark, type and tick.
