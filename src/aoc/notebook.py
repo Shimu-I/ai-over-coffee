@@ -76,13 +76,24 @@ def _id(kind: str, text: str) -> str:
     return f"{kind}_{hashlib.sha1(text.encode()).hexdigest()[:12]}"
 
 
+MAKERS = {"OpenAI", "Anthropic", "Google DeepMind", "Google AI", "Meta", "Mistral AI", "xAI (SpaceXSI)", "DeepSeek"}
+NEW_MODEL = re.compile(r"\b(gpt|claude|gemini|gemma|llama|muse|grok|mistral|deepseek|sora|genie)\b[\w\s,‑-]{0,24}?\d", re.I)
+NOT_A_RELEASE = re.compile(r"system card|\bhow\b|\bhelps?\b|\bwith (gpt|claude|gemini)|customers?|safely|safety|bounty", re.I)
+
+
+def is_moment(s: Any) -> bool:
+    """Big enough for the page's year-by-year list: a lab's own new model, or news that four newsrooms told."""
+    release = s.source in MAKERS and NEW_MODEL.search(s.title) and not NOT_A_RELEASE.search(s.title)
+    return bool(release) or len(s.also_covered_by) >= 3
+
+
 def edition_items(ed: Edition) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for where, stories in (("front", ed.headlines), ("more", ed.also), ("research", ed.research)):
         out += [{"id": _id("s", s.url), "kind": "story", "where": where, "title": s.title, "url": s.url,
                  "source": s.source, "summary": extractive_summary(s.summary, 300) if s.summary else "",
                  "topic": TOPIC_NAMES.get(s.topic, "") if s.kind == "research" or s.topic != "ml" else "AI news"}
-                for s in stories]
+                | ({"moment": True} if where != "research" and is_moment(s) else {}) for s in stories]
     out += [{"id": _id("q", q.text + q.about), "kind": "question", "title": q.text, "about": q.about} for q in ed.questions]
     out += [{"id": _id("t", t), "kind": "todo", "title": t} for t in ed.todo]
     if ed.serial:

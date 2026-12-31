@@ -183,6 +183,17 @@ begin
     from notebook.editions e left join notebook.papers p on p.day = e.day), '[]'::jsonb);
 end $$;
 
+-- The biggest news of every day, for the page's year-by-year list.
+create or replace function public.nb_moments(k text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform notebook.is_owner(k);
+  return coalesce((select jsonb_agg(jsonb_build_object('when', e.day, 'title', i.v->>'title', 'by', i.v->>'source',
+                                                       'url', i.v->>'url', 'why', i.v->>'summary') order by e.day)
+    from notebook.editions e cross join lateral jsonb_array_elements(e.items) as i(v)
+    where e.items @> '[{"moment": true}]' and i.v @> '{"moment": true}'), '[]'::jsonb);
+end $$;
+
 -- One PDF.
 create or replace function public.nb_paper(k text, d date) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -218,8 +229,8 @@ revoke all on all functions in schema notebook from public;
 revoke all on function public.nb_publish(text, date, jsonb), public.nb_range(text, date, date),
   public.nb_save(text, date, text, text, text), public.nb_days(text), public.nb_stats(text),
   public.nb_check(text, jsonb), public.nb_health(text),
-  public.nb_keep(text, date, text, text), public.nb_papers(text), public.nb_paper(text, date), public.nb_system(text) from public;
+  public.nb_keep(text, date, text, text), public.nb_papers(text), public.nb_paper(text, date), public.nb_system(text), public.nb_moments(text) from public;
 grant execute on function public.nb_publish(text, date, jsonb), public.nb_range(text, date, date),
   public.nb_save(text, date, text, text, text), public.nb_days(text), public.nb_stats(text),
   public.nb_check(text, jsonb), public.nb_health(text),
-  public.nb_keep(text, date, text, text), public.nb_papers(text), public.nb_paper(text, date), public.nb_system(text) to anon;
+  public.nb_keep(text, date, text, text), public.nb_papers(text), public.nb_paper(text, date), public.nb_system(text), public.nb_moments(text) to anon;
