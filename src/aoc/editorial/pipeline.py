@@ -24,6 +24,7 @@ from ..pdf.fonts import get_fonts
 from ..pdf.render import PAGES, build_pdf
 from . import fixtures
 from .compose import LIMIT_STEPS, Edition, compose_edition, select_stories
+from .older import older_items
 
 
 class BuildError(Exception):
@@ -185,6 +186,9 @@ def build_edition(
                     old.unlink()
         os.replace(tmp, out_path)
 
+        info = digest(edition)
+        if kind == "real":
+            info["items"] += older_items(conn, cfg, root, edition, now)
         story_count = len(edition.headlines) + len(edition.research) + len(edition.also)
         with conn:
             if kind == "real":
@@ -196,7 +200,7 @@ def build_edition(
                    ON CONFLICT(edition_date) DO UPDATE SET pdf_path=excluded.pdf_path, status=excluded.status,
                        page_count=excluded.page_count, built_at=excluded.built_at, attempts=0, kind=excluded.kind,
                        story_count=excluded.story_count, digest=excluded.digest, sent_at=NULL, last_error=NULL""",
-                (key, str(out_path), "built", pages, utc_now_iso(), kind, story_count, json.dumps({**digest(edition), "cover": cover.name if cover else "",
+                (key, str(out_path), "built", pages, utc_now_iso(), kind, story_count, json.dumps({**info, "cover": cover.name if cover else "",
                                                       "subject": _subject_line(edition, learning)})),
             )
             if kind == "real" and edition.used_article_ids:
