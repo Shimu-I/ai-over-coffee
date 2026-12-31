@@ -75,7 +75,8 @@ def _inside(digest: dict[str, Any]) -> str:
             "The full five-page edition is attached as a PDF.</p>")
 
 
-def html_body(digest: dict[str, Any], kind: str, publication: str, tagline: str, notebook: str = "", photo: str = "") -> str:
+def html_body(digest: dict[str, Any], kind: str, publication: str, tagline: str, notebook: str = "", photo: str = "",
+              reminders: list[dict[str, str]] | None = None) -> str:
     """`photo` is the address of the banner, which already has the paper's name on it."""
     heads = digest.get("headlines") or []
     topics = {i["url"]: i.get("topic", "") for i in digest.get("items") or [] if i.get("url")}
@@ -87,6 +88,10 @@ def html_body(digest: dict[str, Any], kind: str, publication: str, tagline: str,
              f'color:{ESPRESSO};white-space:nowrap">{escape(issue)}</span>') if issue else ""
     rows = (f'<tr><td class="p" style="padding:18px 32px;{dark};border-radius:20px 20px 0 0;font:15px {SANS};color:#f3ede5">'
             f'{badge}{escape(digest.get("date", ""))}</td></tr>')
+    for r in reminders or []:
+        rows += (f'<tr><td class="p" style="padding:24px 32px 26px;background:{CREMA}"><p style="margin:0 0 6px;font:bold 22px/1.25 {SERIF};color:{ESPRESSO}">Reminder</p>'
+                 f'<p style="margin:0;font:17px/1.5 {SERIF};color:{ESPRESSO}">{escape(r["text"])}</p>'
+                 + (f'<p style="margin:16px 0 0">{_button(r["link"], r["button"], ESPRESSO, "#ffffff")}</p>' if r["link"] else "") + "</td></tr>")
     if photo:
         rows += (f'<tr><td style="{dark};font-size:0;line-height:0"><img src="{escape(photo, quote=True)}" width="620" alt="{escape(publication, quote=True)}" '
                  f'style="display:block;width:100%;height:auto;border:0;font:bold 42px/1.4 {SERIF};color:#ffffff"></td></tr>')

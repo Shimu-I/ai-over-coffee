@@ -68,6 +68,11 @@ If today's paper was already sent, the test does not send it again. If it was no
 After the new key passes the test, open [your list of keys](https://github.com/settings/personal-access-tokens) and delete
 the old one.
 
+## 5. Set the next reminder
+
+The morning email reminds you 20 and 10 days before the key ends. After making a new key, change the two dates and the
+text under `reminders` in [config/config.yaml](../config/config.yaml), then commit and push.
+
 ## If the key stops working
 
 The paper does not stop. GitHub's own schedule is still there as a backup, but it can be late or skip a day. If papers

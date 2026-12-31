@@ -38,3 +38,10 @@ cloud:
   repo: null                             # owner/name on GitHub; null = read it from the git remote
   folder: "~/Documents/AI Over Coffee"   # where `aoc sync` keeps the PDFs (a Google Drive folder works too)
   start_missed_after: "07:30"            # `aoc sync` starts today's paper if GitHub has not by then
+
+# Notes to yourself, shown at the top of the morning email on the given days.
+reminders:
+  - days: [2027-12-11, 2027-12-21]
+    text: "The GitHub key that starts your paper at 6:00 expires on 31 December 2027. If you have not made a new one yet, do it now."
+    link: "https://github.com/Shimu-I/ai-over-coffee/blob/master/docs/MORNING-KEY.md"
+    button: "Show me how"

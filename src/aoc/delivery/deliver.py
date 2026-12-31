@@ -52,8 +52,24 @@ def _banner(cfg: dict[str, Any], name: str) -> bytes:
         return b""
 
 
-def default_body(kind: str, headlines: list[str] | None = None, question: str = "") -> str:
-    lines = ["Good morning!", "", "Your edition is attached as a PDF.", ""]
+def reminders_for(cfg: dict[str, Any], key: str) -> list[dict[str, str]]:
+    """The notes set for this day in the settings. A mistake in one must never stop the paper."""
+    out = []
+    for r in cfg.get("reminders") or []:
+        try:
+            if key in [str(d) for d in r["days"]]:
+                out.append({"text": str(r["text"]), "link": str(r.get("link") or ""), "button": str(r.get("button") or "Open")})
+        except (KeyError, TypeError, AttributeError):
+            log.warning("a reminder in the settings was skipped: it needs days and text")
+    return out
+
+
+def default_body(kind: str, headlines: list[str] | None = None, question: str = "",
+                 reminders: list[dict[str, str]] | None = None) -> str:
+    lines = ["Good morning!", ""]
+    for r in reminders or []:
+        lines += [f"REMINDER: {r['text']}"] + ([f"  {r['link']}"] if r["link"] else []) + [""]
+    lines += ["Your edition is attached as a PDF.", ""]
     if kind == "sample":
         lines += ["This is a SAMPLE built from made-up test data, sent to check that the PDF and email work.", ""]
     if headlines:
@@ -89,16 +105,17 @@ def deliver_edition(
 
     digest = json.loads(row["digest"]) if row["digest"] else None      # editions built before schema v3 have none
     html, photo = None, b""
+    notes = reminders_for(cfg, key) if row["kind"] == "real" else []
     if digest:
         headlines = [f"{h['title']}\n    {h['url']}" for h in digest["headlines"]] or headlines
         notebook = Notebook.load(project_root())
         link = notebook.link(key, private=True) if notebook.ready and row["kind"] == "real" else ""
         photo = _banner(cfg, digest.get("cover", ""))
         html = html_body(digest, row["kind"], cfg["publication"]["name"], cfg["publication"]["tagline"], link,
-                         f"cid:{PHOTO_ID}" if photo else "")
+                         f"cid:{PHOTO_ID}" if photo else "", notes)
     question = ((digest or {}).get("question") or {}).get("text", "")
     msg = build_message(settings, Path(row["pdf_path"]), _subject(cfg, key, row["kind"], (digest or {}).get("subject", "")),
-                        default_body(row["kind"], headlines, question), html, photo)
+                        default_body(row["kind"], headlines, question, notes), html, photo)
     retry_cfg = cfg["email"]
     res = send_email(settings, msg, retries=int(retry_cfg["retries"]),
                      delays=tuple(float(d) for d in retry_cfg["retry_delays_seconds"]),

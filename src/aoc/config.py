@@ -62,6 +62,7 @@ DEFAULTS: dict[str, Any] = {
         "retry_delays_seconds": [10, 30],
         "retry_unsent_within_days": 3,
     },
+    "reminders": [],                                  # notes shown at the top of the email on given days
 }
 
 

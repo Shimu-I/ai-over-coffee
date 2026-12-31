@@ -229,6 +229,21 @@ class TemplateTests(unittest.TestCase):
         for needle in ("No. 3", "Agents", "What next?", "attached as a PDF"):
             self.assertIn(needle, html)
 
+    def test_a_reminder_shows_only_on_its_days(self):
+        from aoc.config import load_config
+        from aoc.delivery.deliver import default_body, reminders_for
+        cfg = load_config(ROOT)
+        for day in ("2027-12-11", "2027-12-21"):
+            notes = reminders_for(cfg, day)
+            self.assertEqual(len(notes), 1, day)
+            html = html_body(self.DIGEST, "real", "AI Over Coffee", "tagline", reminders=notes)
+            self.assertIn("expires on 31 December 2027", html)
+            self.assertIn("docs/MORNING-KEY.md", html)
+            self.assertIn("REMINDER: The GitHub key", default_body("real", reminders=notes))
+        self.assertEqual(reminders_for(cfg, "2027-12-12"), [])
+        self.assertNotIn("Reminder", html_body(self.DIGEST, "real", "AI Over Coffee", "tagline"))
+        self.assertEqual(reminders_for({"reminders": [{"text": "no days"}, "nonsense"]}, "2027-12-11"), [])
+
     def test_the_photo_travels_inside_the_email(self):
         html = html_body(self.DIGEST, "real", "AI Over Coffee", "tagline", photo=f"cid:{mailer.PHOTO_ID}")
         self.assertIn('src="cid:front-page"', html)

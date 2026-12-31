@@ -48,6 +48,7 @@ Switched on with the steps in [REPRODUCTION.md](REPRODUCTION.md), part 4.
 Choose one:
 - **Error email**: if a paper cannot be made or sent, you get the error by email, once at the first failure and again if
   the day's last try fails. A paper that was built but not sent is tried again.
+- **Reminders**: notes you set for certain days appear at the top of that morning's email (`reminders` in the settings).
 - **Missed starts**: if GitHub never starts the job, Supabase can start it at 06:00 (optional), and so does a computer
   with the hourly download set up.
 - **Cloud** (free, no computer needed): GitHub builds the paper each morning. `scripts/aoc schedule install --cloud`
