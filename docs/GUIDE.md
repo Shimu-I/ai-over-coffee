@@ -59,7 +59,7 @@ day's stories and your answers. **PDF** opens the paper itself. **Older** and **
 
 ### Older news worth reading
 
-Press **Worth reading**. At the top is a column of years, from 2010 to now. Press a year to see its breakthroughs, new models and
+Press **Worth reading**. At the top is a column of years, from the latest at the top back to 2000. Press a year to see its breakthroughs, new models and
 big news, each with a link. New ones are added by themselves.
 
 Below it, **Picked for today** has a few strong stories from recent weeks that were not in your paper, one landmark in AI, and the
