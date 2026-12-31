@@ -68,6 +68,18 @@ The label at the top of the notebook says **Healthy**, or how many problems were
 last 14 days. The check runs by itself at 06:45, 09:45, 12:45, 15:45 and 21:45 in Dhaka, and emails you when it finds
 something new. To check right now, open **Actions > Health check > Run workflow** on GitHub, then reload the notebook.
 
+### Looking after it for years
+
+Nothing needs doing week to week. These are the only jobs, and each one is emailed to you in time:
+
+| When | What to do |
+|---|---|
+| Once a year or so | [Make a new GitHub key](MORNING-KEY.md) |
+| After about three years | The notebook's free space passes 75%. Delete the oldest PDFs there, or move to a bigger plan. Copies stay on your computer |
+| When a warning names news sources | Replace them in `config/sources.yaml` |
+
+Keep your monthly report emails: each one has that month's answers attached, as a backup.
+
 ### Your reports
 
 They come to the same address as the paper: one after each week (Monday to Sunday) and one after each month. Each shows:

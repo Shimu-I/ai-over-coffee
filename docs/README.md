@@ -54,6 +54,7 @@ Everything here is numbered so the story reads in order.
 - [0024 A health checker that watches the daily paper](decisions/0024-health-checker.md)
 - [0025 Every past paper stays readable, with a clear file name](decisions/0025-past-papers-and-file-names.md)
 - [0026 Anyone can read the notebook; only the owner can change it](decisions/0026-open-reading.md)
+- [0027 Built to run for years](decisions/0027-built-to-run-for-years.md)
 
 ## Patches
 

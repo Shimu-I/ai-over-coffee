@@ -70,8 +70,9 @@ the old one.
 
 ## 5. Set the next reminder
 
-The morning email reminds you 20 and 10 days before the key ends. After making a new key, change the two dates and the
-text under `reminders` in [config/config.yaml](../config/config.yaml), then commit and push.
+You do not have to. The health check reads the end date of whatever key you use, and emails you once a week from 20 days
+before. The first key also has a reminder in the morning email, set under `reminders` in
+[config/config.yaml](../config/config.yaml).
 
 ## If the key stops working
 

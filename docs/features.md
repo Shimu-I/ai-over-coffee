@@ -53,6 +53,9 @@ Choose one:
 - **Health check**: at 06:45, 09:45, 12:45, 15:45 and 21:45 it checks that today's paper was sent, that the daily job is
   switched on, that the 6:00 start works, and that the notebook answers. The notebook shows the result and the last 14
   days. A problem is emailed once a day (needs the notebook and the Supabase start).
+- **Early warnings**, once a week: the GitHub key ends within 20 days, the notebook's space is three quarters full, or a
+  quarter of the news sources have stopped working.
+- **A backup of your answers**: the monthly report has them attached as a table.
 - **Reminders**: notes you set for certain days appear at the top of that morning's email (`reminders` in the settings).
 - **Missed starts**: if GitHub never starts the job, Supabase can start it at 06:00 (optional), and so does a computer
   with the hourly download set up.
