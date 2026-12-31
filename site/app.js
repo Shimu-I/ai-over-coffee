@@ -215,6 +215,46 @@ function record() {
       line(new Date(m + "-15T12:00:00Z").toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }), v, "li"))))));
 }
 
+// ---- the years: a column of them, and the reading of the one that is picked ----
+let timeline = null, picked = "";
+async function years() {
+  const box = $("years");
+  if (!timeline) {
+    box.textContent = "Opening the years…";
+    const [list, own] = await Promise.all([fetch("timeline.json").then((r) => r.json()).catch(() => null), rpc("nb_moments", {}).catch(() => [])]);
+    if (!list) { box.textContent = "The years could not be opened. Check your connection and reload."; return; }
+    const known = new Set(list.map((e) => e.url));          // site/timeline.json, and then the biggest news of your own papers
+    timeline = [...list, ...own.filter((e) => !known.has(e.url)).map((e) => ({ kind: "From your paper", ...e }))];
+  }
+  const all = [...new Set(timeline.map((e) => e.when.slice(0, 4)))].sort();
+  if (!all.includes(picked)) picked = all.at(-1);
+  const list = el("ol", { id: "year" });
+  const open = () => {
+    for (const b of menu.children) b.setAttribute("aria-current", b.textContent === picked);
+    list.replaceChildren(...timeline.filter((e) => e.when.startsWith(picked)).map((e) => {
+      const [, m, d] = e.when.split("-");
+      const when = m ? new Date(`${picked}-${m}-${d || 15}T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", ...(d ? { day: "numeric" } : {}), timeZone: "UTC" }) : picked;
+      const link = (text) => el("a", { href: safe(e.url), target: "_blank", rel: "noopener noreferrer", textContent: text });
+      return el("li", {}, el("p", { className: "from" }, el("b", { textContent: when }), `  ·  ${e.kind}  ·  ${e.by}`),
+        el("h3", {}, link(e.title)), el("p", { textContent: e.why }),
+        el("p", { className: "go" }, link(`Read on ${(e.url.split("/")[2] || "").replace(/^(www|en)\./, "")}`)));
+    }));
+  };
+  const menu = el("div", { className: "column" }, ...all.map((y) => {
+    const b = el("button", { type: "button", textContent: y });
+    b.onclick = () => {
+      picked = y;
+      open();
+      if (box.getBoundingClientRect().top < 0) box.scrollIntoView();         // the new year starts at its top
+    };
+    return b;
+  }));
+  menu.setAttribute("role", "group");
+  menu.setAttribute("aria-label", "Years");
+  open();
+  $("years").replaceChildren(menu, list);
+}
+
 // ---- health: what the checker found (scripts/watch.py runs it five times a day) ----
 const STALE = 13 * 36e5;                         // the longest normal gap is nine hours, overnight
 function healthState() {
@@ -391,7 +431,8 @@ function draw() {
   part("research", "Research radar", "New papers.", of("story", "research").map((i) => story(i, day)));
   part("think", "Think it over", "Your answers save as you type.", of("question").map(question));
   part("ten", "Today's ten", "Tick them off as you go.", of("todo").map(todo));
-  part("older", "Worth reading", "Older news that still matters, and one landmark in AI. New picks each day.", of("older").map((i) => story(i, day)), "worth");
+  part("years", "AI, year by year", "Pick a year: the breakthroughs, the new models and the big news, each with its link.", [el("div", { id: "years" })], "worth");
+  part("older", "Picked for today", "Strong stories from recent weeks, and one landmark in AI. New picks each day.", of("older").map((i) => story(i, day)), "worth");
   part("before", "Earlier picks", "From the 30 days before.", picks.map(({ it, d }) => story(it, d)), "worth");
   part("later", "Postponed earlier", "From the 30 days before this edition.", later.map(({ it, d }) => story(it, d)));
   if (stats?.length) {
@@ -415,6 +456,7 @@ function show(name) {                            // one part of the notebook at 
   const has = (v) => !!document.querySelector(`main section[data-view=${v}]`);
   view = has(name) ? name : "today";
   for (const s of document.querySelectorAll("main section")) s.hidden = s.dataset.view !== view;
+  if (view === "worth") years();
   if (view === "progress") { dashboard(); record(); }          // counted only when looked at
   const parts = [...document.querySelectorAll("main section:not([hidden])")];
   $("jump")?.remove();

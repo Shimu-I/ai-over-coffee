@@ -56,7 +56,7 @@ h1{margin:0 0 26px;max-width:9em;font-size:clamp(42px,8vw,88px);line-height:1;le
 #parts button[aria-current]{background:var(--espresso);color:#fff}
 #jump{display:flex;flex-wrap:wrap;gap:8px;padding-top:24px;padding-bottom:24px}
 #jump+section{padding-top:28px}
-main:has(#jump+section.front),main:has(#jump+section.older){background:var(--paper)}
+main:has(#jump+section.front),main:has(#jump+section.years){background:var(--paper)}
 
 section{padding:64px 0}
 section:nth-of-type(even){background:var(--milk)}
@@ -147,6 +147,21 @@ section.mine{background:var(--espresso)}
 .shelf .acts{margin:0;padding:0}
 @media(max-width:760px){.shelf li{grid-template-columns:1fr;gap:8px}}
 
+/* the years */
+.years .grid{display:block}
+#years{display:grid;grid-template-columns:112px minmax(0,1fr);gap:0 36px;align-items:start;scroll-margin-top:84px}
+.column{position:sticky;top:76px;display:grid;gap:2px;max-height:calc(100vh - 88px);overflow-y:auto}
+.column button{min-height:38px;padding:0 16px;border-color:transparent;background:none;text-align:left;font:bold 19px var(--serif);color:var(--body)}
+.column button:hover{background:var(--milk)}
+.column button[aria-current=true]{background:var(--espresso);color:#fff}
+#year{margin:0;padding:0;list-style:none}
+#year li{padding:18px 0;border-bottom:1px solid var(--rule)}
+#year li:first-child{padding-top:4px}
+#year p{margin:0}
+#year h3{margin:5px 0 6px}
+#year .go{margin-top:8px;font:bold 15px var(--sans)}
+#year .go a{display:inline-block;padding:6px 0}
+
 /* month by month */
 .record .grid{display:block}
 .year{padding-top:18px;border-top:1px solid var(--rule)}
@@ -225,6 +240,8 @@ header .wrap{padding-top:322px;padding-bottom:28px}
 #nav select{flex:1 1 0;min-width:0;padding-left:14px}
 #nav button{padding-left:14px;padding-right:14px}
 section{padding:36px 0}
+#years{grid-template-columns:66px minmax(0,1fr);gap:0 16px}
+.column button{padding:0 12px;font-size:17px}
 .band{min-height:190px;padding:22px}
 article.lead{min-height:520px;padding:22px}
 .lead .shot::after{background:linear-gradient(0deg,rgba(42,23,18,.96) 0%,rgba(42,23,18,.88) 55%,rgba(42,23,18,.15) 100%)}
