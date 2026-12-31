@@ -119,8 +119,8 @@ def html_body(digest: dict[str, Any], kind: str, publication: str, tagline: str,
                ) if question else ""
         if notebook:
             ask += (f'<p style="margin:{22 if question else 0}px 0 0">{_button(notebook, "Mark stories and answer online", "#ffffff", TEAL)}</p>'
-                    f'<p style="margin:14px 0 0;font:13px/1.5 {SANS};color:#cfe6e2">Your private notebook. This link opens it for anyone '
-                    "who has it, so do not forward this email.</p>")
+                    f'<p style="margin:14px 0 0;font:13px/1.5 {SANS};color:#cfe6e2">This button lets you change your saved answers, '
+                    f'so do not forward this email. To share the paper, share {escape(notebook.split("#")[0])}</p>')
         rows += _card(ask, TEAL, "8px 20px")
     rows += _card(_inside(digest), CREAM, "8px 20px 20px")
     if note:
