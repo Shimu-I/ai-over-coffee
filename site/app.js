@@ -269,7 +269,7 @@ function story(it, d, photo) {
   post.onclick = () => set(marks[id]?.status === "postponed" ? null : "postponed");
   const link = el("a", { href: safe(it.url), target: "_blank", rel: "noopener noreferrer", textContent: it.title });
   link.onclick = () => { if (marks[id]?.status !== "read") set("read"); };
-  const from = el("p", { className: "from" }, el("b", { textContent: it.source || "" }), it.topic ? `  ·  ${it.topic}` : "");
+  const from = el("p", { className: "from" }, el("b", { textContent: it.source || "" }), it.when ? `  ·  ${it.when}` : "", it.topic ? `  ·  ${it.topic}` : "");
   const box = el("article", {}, from, el("h3", {}, link));
   if (photo) { box.classList.add("lead"); box.prepend(shot(photo, "(max-width:1160px) 100vw, 1112px")); }
   if (it.summary) box.append(el("p", { textContent: it.summary }));
@@ -339,6 +339,7 @@ function draw() {
   part("research", "Research radar", "New papers.", of("story", "research").map((i) => story(i, day)));
   part("think", "Think it over", "Your answers save as you type.", of("question").map(question));
   part("ten", "Today's ten", "Tick them off as you go.", of("todo").map(todo));
+  part("older", "Older, still worth reading", "Strong stories from recent weeks, and one landmark in AI.", of("older").map((i) => story(i, day)));
   part("later", "Postponed earlier", "From the 30 days before this edition.", later.map(({ it, d }) => story(it, d)));
   if (stats?.length) {
     part("mine", "Your dashboard", "It updates as you use this page.", [el("div")], "progress");
@@ -384,7 +385,7 @@ async function openDay(want) {
   }
   items = data.editions.find((e) => e.day === day)?.items || [];
   later = data.editions.filter((e) => e.day !== day).reverse().flatMap((e) =>
-    e.items.filter((it) => it.kind === "story" && marks[`${e.day} ${it.id}`]?.status === "postponed").map((it) => ({ it, d: e.day })));
+    e.items.filter((it) => ["story", "older"].includes(it.kind) && marks[`${e.day} ${it.id}`]?.status === "postponed").map((it) => ({ it, d: e.day })));
   history.replaceState(null, "", `#${day}`);          // also takes the key out of the address bar
   draw();
   if (want && want !== day) say(`There is no edition for ${want}, so this is the latest one.`);
