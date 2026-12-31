@@ -1,5 +1,8 @@
+import base64
 import importlib.util
+import io
 import unittest
+import zipfile
 from datetime import datetime, timezone
 
 from aoc.delivery.mailer import SendResult
@@ -12,7 +15,7 @@ spec.loader.exec_module(watch)
 SITE = {"page": "https://page.test/", "api": "https://api.test", "key": "public"}
 ENV = {"GITHUB_REPOSITORY": "me/paper", "GH_TOKEN": "t", "STARTED_BY": "supabase", "AOC_NOTES_KEY": "private-key",
        "AOC_SMTP_USER": "me@example.com", "AOC_SMTP_PASSWORD": "abcd", "AOC_MAIL_TO": "you@example.com", "RUN_URL": "https://run.test/1"}
-MADE = [{"created_at": "2026-12-31T00:01:00Z", "workflow_run": {"head_branch": "master"}}]
+MADE = [{"id": 5, "created_at": "2026-12-31T00:01:00Z", "workflow_run": {"head_branch": "master"}}]
 FAILED = [{"status": "completed", "created_at": "2026-12-31T00:00:05Z", "html_url": "https://run.test/9"}]
 
 
@@ -20,6 +23,7 @@ class WatchTests(unittest.TestCase):
     def setUp(self):
         self.made, self.runs, self.state, self.editions, self.history = MADE, [], "active", [{"day": "2026-12-31"}], []
         self.alerts, self.down, self.saved, self.sent, self.enabled, self.checks_by = 0, "", [], [], 0, []
+        self.papers, self.stored = [{"day": "2026-12-31", "serial": "No. 2", "title": "A headline", "kept": True}], []
 
     def get(self, url, headers=None, body=None, method=None):
         if self.down and self.down in url:
@@ -41,14 +45,39 @@ class WatchTests(unittest.TestCase):
             return {"editions": self.editions}
         if url.endswith("nb_health"):
             return self.history
+        if url.endswith("nb_papers"):
+            return self.papers
+        if url.endswith("nb_keep"):
+            self.stored.append(body)
         if url.endswith("nb_check"):
             self.saved.append(body["report"])
         return None
 
+    def grab(self, url, headers):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            z.writestr("AI-Over-Coffee-2026-12-31.pdf", b"%PDF-1.4 paper")
+        return out.getvalue() if self.down != "zip" else b"broken"
+
+    def test_a_pdf_not_in_the_notebook_yet_is_added_with_its_full_name(self):
+        self.papers[0]["kept"] = False
+        self.papers.append({"day": "2026-06-01", "serial": None, "title": None, "kept": False})     # GitHub no longer has it
+        self.assertEqual(self.check()[1]["archive"], "ok")
+        (got,) = self.stored
+        self.assertEqual((got["d"], got["name"]), ("2026-12-31", "No. 2, 31 December 2026, A headline.pdf"))
+        self.assertEqual(base64.b64decode(got["pdf"]), b"%PDF-1.4 paper")
+        self.down = "zip"
+        self.assertEqual(self.check()[1]["archive"], "bad")
+
+    def test_keep_alone_stores_todays_paper_again(self):
+        now = datetime(2026, 12, 31, 1, tzinfo=timezone.utc)
+        self.assertEqual(watch.main(ENV, now, self.get, None, SITE, self.grab, only_keep=True), 0)
+        self.assertEqual((len(self.stored), self.saved), (1, []))
+
     def check(self, hour=7, minute=0, ok=True, **env):
         """Run at this time in Dhaka on 31 December; returns the exit code and each check's state."""
         now = datetime(2026, 12, 31, hour, minute, tzinfo=watch.TZ).astimezone(timezone.utc)
-        code = watch.main({**ENV, **env}, now, self.get, lambda s, m: self.sent.append(m) or SendResult(ok, 1, None if ok else "x"), SITE)
+        code = watch.main({**ENV, **env}, now, self.get, lambda s, m: self.sent.append(m) or SendResult(ok, 1, None if ok else "x"), SITE, self.grab)
         return code, {c["id"]: c["state"] for c in self.saved[-1]["checks"]} if self.saved else {}
 
     def test_a_healthy_day_sends_no_email(self):

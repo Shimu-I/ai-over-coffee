@@ -3,17 +3,21 @@
 
 .github/workflows/health.yml runs it several times a day. It saves the result for the notebook page, and emails you when
 it finds something new. It uses only Python itself, so a broken library cannot break the checker.
+It also puts each PDF in the notebook's archive, because GitHub deletes them after 90 days (`--keep` does only that).
 """
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 import os
 import sys
 import urllib.error
 import urllib.request
+import zipfile
 from collections.abc import Callable, Mapping
-from datetime import datetime, time as dtime, timedelta, timezone
+from datetime import date, datetime, time as dtime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -22,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from aoc.delivery.mailer import MailSettings, build_plain_message, send_email  # noqa: E402
+from aoc.names import day_of, rename  # noqa: E402
 
 TZ = ZoneInfo("Asia/Dhaka")
 DUE = dtime(6, 40)                  # by now the 06:00 start, or GitHub's own, should have sent the paper
@@ -50,8 +55,33 @@ def fetch(url: str, headers: Mapping[str, str] | None = None, body: Any = None, 
         return None
 
 
+class _Stay(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args: Any, **kw: Any) -> None:
+        return None
+
+
+def download(url: str, headers: Mapping[str, str]) -> bytes:
+    """GitHub answers with a temporary address elsewhere, which must not be sent our GitHub token."""
+    try:
+        try:
+            with urllib.request.build_opener(_Stay).open(urllib.request.Request(url, headers=dict(headers)), timeout=20) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as exc:
+            place = exc.headers.get("Location", "")
+            if exc.code not in (301, 302, 303, 307, 308) or not place.startswith("https://"):
+                raise Unreachable(f"error {exc.code}") from None
+        with urllib.request.urlopen(place, timeout=60) as resp:
+            return resp.read()
+    except urllib.error.HTTPError as exc:
+        raise Unreachable(f"error {exc.code}") from None
+    except (OSError, ValueError) as exc:
+        raise Unreachable(type(exc).__name__) from None
+
+
 class Watch:
-    def __init__(self, env: Mapping[str, str], now: datetime, get: Fetch = fetch, site: dict[str, str] | None = None) -> None:
+    def __init__(self, env: Mapping[str, str], now: datetime, get: Fetch = fetch, site: dict[str, str] | None = None,
+                 grab: Callable[..., bytes] = download) -> None:
+        self.grab = grab
         self.env, self.get, self.now = env, get, now.astimezone(TZ)
         self.day = self.now.date().isoformat()
         self.repo = f"https://api.github.com/repos/{env['GITHUB_REPOSITORY']}/actions"
@@ -62,7 +92,7 @@ class Watch:
     def github(self, path: str, **kw: Any) -> Any:
         return self.get(f"{self.repo}/{path}", {"Authorization": f"Bearer {self.env['GH_TOKEN']}", "Accept": "application/vnd.github+json"}, **kw)
 
-    def notes(self, name: str, **args: Any) -> Any:
+    def notes(self, name: str, /, **args: Any) -> Any:
         return self.get(f"{self.site['api']}/rest/v1/rpc/{name}", {"Content-Type": "application/json", "apikey": self.site["key"]},
                         body={"k": self.notes_key, **args})
 
@@ -71,8 +101,7 @@ class Watch:
 
     # Each check answers (state, detail, link). The states are ok, wait and bad.
     def paper(self) -> tuple[str, str, str]:
-        made = [a for a in self.github(f"artifacts?name=edition-{self.day}&per_page=100")["artifacts"]
-                if (a.get("workflow_run") or {}).get("head_branch") in ("master", "main")]
+        made = self.made(self.day)
         if made:
             self.sent = True
             return "ok", f"Sent at {self.clock(min(a['created_at'] for a in made))}.", ""
@@ -85,6 +114,44 @@ class Watch:
         if not runs:
             return "bad", "Not sent. No run has started today.", ""
         return "bad", f"Not sent. The last try, at {self.clock(runs[0]['created_at'])}, did not work.", runs[0]["html_url"]
+
+    def made(self, day: str) -> list[dict[str, Any]]:
+        """This project's own PDFs of that day; a stranger's pull request can upload some too, and those do not count."""
+        return [a for a in self.github(f"artifacts?name=edition-{day}&per_page=100")["artifacts"]
+                if (run := a.get("workflow_run") or {}).get("head_branch") in ("master", "main")
+                and run.get("head_repository_id") == run.get("repository_id") and not a.get("expired")]
+
+    def keep(self, again: str = "") -> tuple[int, list[str]]:
+        """Put every PDF that GitHub still has, and the notebook does not, in the notebook. Returns how many it holds now."""
+        kept, failed = 0, []
+        oldest = (self.now - timedelta(days=89)).date().isoformat()
+        for p in self.notes("nb_papers"):
+            if p["kept"] and p["day"] != again:
+                kept += 1
+                continue
+            if p["day"] < oldest:
+                continue
+            try:
+                made = self.made(p["day"])
+                if not made:
+                    continue
+                newest = max(made, key=lambda a: a["created_at"])
+                raw = self.grab(f"{self.repo}/artifacts/{newest['id']}/zip", {"Authorization": f"Bearer {self.env['GH_TOKEN']}"})
+                with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                    name = next(n for n in z.namelist() if day_of(n) == p["day"])
+                    pdf = z.read(name)
+                self.notes("nb_keep", d=p["day"], name=rename(name, p["serial"], p["title"]), pdf=base64.b64encode(pdf).decode())
+                kept += 1
+            except (Unreachable, zipfile.BadZipFile, KeyError, StopIteration) as exc:
+                d = date.fromisoformat(p["day"])
+                failed.append(f"{d.day} {d:%B} ({exc if isinstance(exc, Unreachable) else type(exc).__name__})")
+        return kept, failed
+
+    def archive(self) -> tuple[str, str, str]:
+        kept, failed = self.keep()
+        if failed:
+            return "bad", f"Could not be added: {', '.join(failed[:5])}. It is tried again at the next check.", ""
+        return "ok", f"{kept} {'paper is' if kept == 1 else 'papers are'} ready to open on any day.", ""
 
     def switched_on(self) -> tuple[str, str, str]:
         state = self.github("workflows/daily.yml")["state"]
@@ -116,7 +183,8 @@ class Watch:
     def run(self) -> list[dict[str, str]]:
         todo = [("paper", "Today's paper", self.paper), ("job", "The daily job", self.switched_on)]
         if self.notes_key and self.site.get("api"):
-            todo += [("starter", "The 6:00 start", self.starter), ("notebook", "Notebook storage", self.notebook), ("page", "Notebook page", self.page)]
+            todo += [("starter", "The 6:00 start", self.starter), ("notebook", "Notebook storage", self.notebook),
+                     ("archive", "Past papers", self.archive), ("page", "Notebook page", self.page)]
         out = []
         for name, title, check in todo:
             try:
@@ -162,9 +230,18 @@ def compose(checks: list[dict[str, str]], run_url: str, page: str) -> tuple[str,
 
 
 def main(env: Mapping[str, str] | None = None, now: datetime | None = None, get: Fetch = fetch, send=send_email,
-         site: dict[str, str] | None = None) -> int:
+         site: dict[str, str] | None = None, grab: Callable[..., bytes] = download, only_keep: bool = False) -> int:
     env = os.environ if env is None else env
-    w = Watch(env, now or datetime.now(timezone.utc), get, site)
+    w = Watch(env, now or datetime.now(timezone.utc), get, site, grab)
+    if only_keep:
+        if not w.notes_key or not w.site.get("api"):
+            return 0
+        try:
+            kept, failed = w.keep(again=w.day)         # today's again, in case it was made a second time
+        except (Unreachable, KeyError, TypeError) as exc:
+            kept, failed = 0, [str(exc)]
+        print(f"{kept} papers in the notebook." + (f" Not added: {', '.join(failed)}" if failed else ""))
+        return 1 if failed else 0
     checks = w.run()
     for c in checks:
         print(f"{c['state']:<5}{c['name']}: {c['detail']}")
@@ -188,4 +265,4 @@ def main(env: Mapping[str, str] | None = None, now: datetime | None = None, get:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(only_keep="--keep" in sys.argv[1:]))

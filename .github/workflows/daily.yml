@@ -90,6 +90,13 @@ jobs:
           path: output/No. *.pdf
           retention-days: 90
           if-no-files-found: error
+      - name: Add the PDF to the notebook, to read on any later day          # if this fails, the health check does it
+        if: ${{ success() && steps.today.outputs.build == 'true' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AOC_NOTES_KEY: ${{ secrets.AOC_NOTES_KEY }}
+        run: python3 scripts/watch.py --keep
       - name: Save the story history
         if: ${{ !cancelled() && steps.today.outputs.build == 'true' }}
         uses: actions/cache/save@v6

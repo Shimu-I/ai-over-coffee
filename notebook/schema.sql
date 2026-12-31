@@ -1,6 +1,6 @@
 -- The reading notebook: what was in each edition, what you marked, and what you wrote.
 -- Nothing here is readable without your private key. The tables sit in a schema the web API does not
--- expose, and the only way in is through the seven functions below, which check the key first.
+-- expose, and the only way in is through the ten functions below, which check the key first.
 
 create schema if not exists notebook;
 revoke all on schema notebook from public;
@@ -25,6 +25,13 @@ create table if not exists notebook.health (      -- what the health checker fou
   report jsonb not null
 );
 alter table notebook.health enable row level security;
+create table if not exists notebook.papers (      -- the PDFs, to open on any later day (about 0.3 MB each)
+  day date primary key,
+  name text not null,
+  pdf bytea not null
+);
+alter table notebook.papers alter column pdf set storage external;      -- a PDF is already compressed
+alter table notebook.papers enable row level security;
 alter table notebook.owner enable row level security;
 alter table notebook.editions enable row level security;
 alter table notebook.marks enable row level security;
@@ -84,8 +91,7 @@ create or replace function public.nb_days(k text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   perform notebook.check_key(k);
-  return coalesce((select jsonb_agg(day order by day desc) from
-                   (select day from notebook.editions order by day desc limit 60) x), '[]'::jsonb);
+  return coalesce((select jsonb_agg(e.day order by e.day desc) from notebook.editions e), '[]'::jsonb);
 end $$;
 
 -- One row of counts for each day of the last year, for the dashboard. It only reads.
@@ -130,10 +136,51 @@ begin
                    from notebook.health h where h.at > now() - interval '15 days'), '[]'::jsonb);
 end $$;
 
+-- A finished PDF goes into the archive.
+create or replace function public.nb_keep(k text, d date, name text, pdf text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  file bytea;
+begin
+  perform notebook.check_key(k);
+  if length(nb_keep.pdf) > 4000000 or length(nb_keep.name) > 200 then
+    raise exception 'too big';
+  end if;
+  file := decode(nb_keep.pdf, 'base64');
+  if substring(file from 1 for 5) <> convert_to('%PDF-', 'UTF8') then
+    raise exception 'not a pdf';
+  end if;
+  insert into notebook.papers as p (day, name, pdf) values (d, nb_keep.name, file)
+  on conflict (day) do update set name = excluded.name, pdf = excluded.pdf;
+end $$;
+
+-- Every paper ever published: its day, number, main headline, and whether its PDF is here.
+create or replace function public.nb_papers(k text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform notebook.check_key(k);
+  return coalesce((select jsonb_agg(jsonb_build_object('day', e.day,
+      'serial', (select i.v->>'title' from jsonb_array_elements(e.items) as i(v) where i.v->>'kind' = 'serial' limit 1),
+      'title', (select i.v->>'title' from jsonb_array_elements(e.items) as i(v) where i.v->>'where' = 'front' limit 1),
+      'kept', p.day is not null) order by e.day desc)
+    from notebook.editions e left join notebook.papers p on p.day = e.day), '[]'::jsonb);
+end $$;
+
+-- One PDF.
+create or replace function public.nb_paper(k text, d date) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform notebook.check_key(k);
+  return (select jsonb_build_object('name', p.name, 'pdf', translate(encode(p.pdf, 'base64'), E'\n', ''))
+          from notebook.papers p where p.day = d);
+end $$;
+
 revoke all on all functions in schema notebook from public;
 revoke all on function public.nb_publish(text, date, jsonb), public.nb_range(text, date, date),
   public.nb_save(text, date, text, text, text), public.nb_days(text), public.nb_stats(text),
-  public.nb_check(text, jsonb), public.nb_health(text) from public;
+  public.nb_check(text, jsonb), public.nb_health(text),
+  public.nb_keep(text, date, text, text), public.nb_papers(text), public.nb_paper(text, date) from public;
 grant execute on function public.nb_publish(text, date, jsonb), public.nb_range(text, date, date),
   public.nb_save(text, date, text, text, text), public.nb_days(text), public.nb_stats(text),
-  public.nb_check(text, jsonb), public.nb_health(text) to anon;
+  public.nb_check(text, jsonb), public.nb_health(text),
+  public.nb_keep(text, date, text, text), public.nb_papers(text), public.nb_paper(text, date) to anon;
