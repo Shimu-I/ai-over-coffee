@@ -18,6 +18,7 @@ from ..config import output_dir
 from ..db import utc_now_iso
 from ..learning import library as lib
 from ..notebook import Notebook, edition_items
+from ..names import day_of, paper_name
 from ..pdf.covers import cover_for, load_covers
 from ..pdf.fonts import get_fonts
 from ..pdf.render import PAGES, build_pdf
@@ -125,7 +126,7 @@ def build_edition(
 
     if kind == "real":
         key = day.isoformat()
-        out_path = out_dir / f"AI-Over-Coffee-{key}.pdf"
+        out_path = out_dir / f"AI-Over-Coffee-{key}.pdf"      # its final name needs the headline, so it comes later
         existing = conn.execute("SELECT * FROM editions WHERE edition_date = ?", (key,)).fetchone()
         if existing and existing["pdf_path"] and Path(existing["pdf_path"]).is_file() and not rebuild:
             return BuildResult(key, kind, Path(existing["pdf_path"]), existing["page_count"] or 0,
@@ -177,6 +178,11 @@ def build_edition(
         if problems:
             tmp.unlink(missing_ok=True)
             raise BuildError("The finished PDF failed its checks: " + "; ".join(problems))
+        if kind == "real":
+            out_path = out_dir / paper_name(issue_no, day, edition.headlines[0].title if edition.headlines else "A quiet day in AI")
+            for old in out_dir.glob("*.pdf"):          # a rebuild can have another headline: one file for each day
+                if day_of(old.name) == key and old != out_path:
+                    old.unlink()
         os.replace(tmp, out_path)
 
         story_count = len(edition.headlines) + len(edition.research) + len(edition.also)

@@ -218,7 +218,7 @@ class EndToEndTests(CliTestCase):
             self.assertIn("Acme Labs releases open-weights reasoning model Orion", html)
             self.assertIn("To think over", html)
 
-            pdf = next((self.root / "output").glob("AI-Over-Coffee-*.pdf"))
+            pdf = next((self.root / "output").glob("No. 1, *.pdf"))
             text = " ".join(" ".join((p.extract_text() or "").split()) for p in PdfReader(str(pdf)).pages)
             self.assertIn("Acme Labs releases open-weights reasoning model Orion", text)
             self.assertIn("Globex unveils new inference chip", text)
@@ -252,7 +252,7 @@ class EndToEndTests(CliTestCase):
             code, out = self.run_cli("brew", "--send")
             self.assertEqual(code, 1)
             self.assertIn("scripts/aoc retry", out)
-            self.assertTrue(list((self.root / "output").glob("AI-Over-Coffee-*.pdf")))
+            self.assertTrue(list((self.root / "output").glob("No. 1, *.pdf")))
             code, out = self.run_cli("retry")
             self.assertEqual(code, 0, out)
             self.assertIn("Sent to", out)

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .editorial.pipeline import get_tz, validate_pdf
+from .names import day_of
 from .scheduler import Runner, default_runner
 
 WORKFLOW = "daily.yml"
@@ -84,24 +85,25 @@ def sync(cfg: dict[str, Any], root: Path, runner: Runner = default_runner, now: 
     dest.mkdir(parents=True, exist_ok=True)
     res = SyncResult()
     problems = []
+    have = {day_of(p.name) for p in dest.glob("*.pdf")}
     for day, run in sorted(runs.items()):
-        final = dest / f"AI-Over-Coffee-{day}.pdf"
-        if final.exists():
+        if day in have:
             continue
         with tempfile.TemporaryDirectory(dir=dest, prefix=".sync-") as tmp:
             rc, _, err = runner(["gh", "run", "download", str(run), "-R", repo, "-n", f"edition-{day}", "-D", tmp])
-            pdf = Path(tmp) / final.name
+            pdf = next((p for p in Path(tmp).glob("*.pdf") if day_of(p.name) == day), Path(tmp) / "missing.pdf")
             bad = [err.strip()[:120] or "download failed"] if rc != 0 else validate_pdf(pdf)
             if bad:
                 problems.append(f"{day}: {'; '.join(bad)}")
                 continue
+            final = dest / pdf.name
             os.replace(pdf, final)            # only complete, checked files ever appear in the folder
             res.saved.append(final)
     now = now or datetime.now(timezone.utc)
     late = rescue(cfg, repo, now.astimezone(get_tz(cfg)).date().isoformat() in runs, runner, now)
-    have = len(list(dest.glob("AI-Over-Coffee-*.pdf")))
+    count = sum(day_of(p.name) is not None for p in dest.glob("*.pdf"))
     res.ok = not problems
-    res.message = (f"{len(res.saved)} new edition(s) saved; {have} in {dest}"
+    res.message = (f"{len(res.saved)} new edition(s) saved; {count} in {dest}"
                    + (". Problems: " + " | ".join(problems) if problems else "")
                    + (f". {late}" if late else ""))
     return res
@@ -123,7 +125,7 @@ def check(cfg: dict[str, Any], root: Path, runner: Runner = default_runner, now:
         state = "unknown"
     if state != "active":
         problems.append(f"GitHub has switched the daily run off ({state}). Turn it back on: gh workflow enable {WORKFLOW} -R {repo}")
-    days = sorted(p.stem[-10:] for p in folder(cfg, root).glob("AI-Over-Coffee-????-??-??.pdf"))
+    days = sorted(filter(None, (day_of(p.name) for p in folder(cfg, root).glob("*.pdf"))))
     limit = (now.astimezone(get_tz(cfg)) - timedelta(days=1)).date().isoformat()
     if not days or days[-1] < limit:
         problems.append(f"The newest edition here is {days[-1] if days else 'missing'}. Run: scripts/aoc sync")

@@ -37,9 +37,13 @@ class CloudTests(unittest.TestCase):
         if cmd[:3] == ["gh", "run", "download"]:
             self.downloads.append(cmd[3])
             day = cmd[cmd.index("-n") + 1].removeprefix("edition-")
-            five_pages(Path(cmd[-1]) / f"AI-Over-Coffee-{day}.pdf", self.pages)
+            five_pages(Path(cmd[-1]) / self.filename(day), self.pages)
             return 0, "", ""
         return 1, "", "unexpected"
+
+    @staticmethod
+    def filename(day):                 # one from before the names had a number and a headline, and a new one
+        return f"AI-Over-Coffee-{day}.pdf" if day == "2026-12-29" else f"No. 2, {int(day[8:])} December 2026, A headline.pdf"
 
     def late(self, hour, listing="", started="0"):
         """Run the hourly download at this hour (Dhaka) on 31 December; returns how many papers it started."""
@@ -67,7 +71,7 @@ class CloudTests(unittest.TestCase):
     def test_missed_editions_are_downloaded_once_newest_build_first(self):
         res = cloud.sync(self.cfg, ROOT, self.runner)
         self.assertTrue(res.ok, res.message)
-        self.assertEqual(self.names(), ["AI-Over-Coffee-2026-12-29.pdf", "AI-Over-Coffee-2026-12-30.pdf"])
+        self.assertEqual(self.names(), ["AI-Over-Coffee-2026-12-29.pdf", "No. 2, 30 December 2026, A headline.pdf"])
         self.assertEqual(self.downloads, ["11", "15"])
         self.assertEqual(cloud.sync(self.cfg, ROOT, self.runner).saved, [])
         self.assertEqual(len(self.downloads), 2)

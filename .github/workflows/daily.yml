@@ -87,7 +87,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: edition-${{ steps.today.outputs.day }}
-          path: output/AI-Over-Coffee-*.pdf
+          path: output/No. *.pdf
           retention-days: 90
           if-no-files-found: error
       - name: Save the story history
