@@ -1,6 +1,7 @@
 # 0024 A health checker that watches the daily paper
 
-Date: 2026-12-31. Status: accepted.
+- Status: accepted (extends 0019 and 0021)
+- Date: 2026-12-31
 
 ## Context
 The daily run emails its own errors, but a run that never starts cannot report anything. The reader wants to see at a
