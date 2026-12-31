@@ -2,7 +2,7 @@
 // Everything here is drawn with textContent, so nothing in a headline or an answer can run as code.
 const $ = (id) => document.getElementById(id);
 const KEY = "aoc-key", PENDING = "aoc-pending";
-let cfg, days = [], day = "", items = [], marks = {}, later = [], photos = [], numbers = {}, stats = null, health = null, timer = 0, sending = false;
+let cfg, days = [], day = "", items = [], marks = {}, later = [], photos = [], numbers = {}, stats = null, health = null, papers = [], view = "today", timer = 0, sending = false;
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -176,7 +176,7 @@ function pill() {
   if (!h) return;
   p.className = h.cls;
   p.textContent = h.text;
-  p.onclick = (e) => { e.preventDefault(); $("part-health")?.scrollIntoView(); };
+  p.onclick = (e) => { e.preventDefault(); show("progress"); $("part-health")?.scrollIntoView(); };
 }
 function healthTiles() {
   const h = healthState(), at = new Date(h.last.at), words = { ok: "Working", wait: "Waiting", bad: "Problem" };
@@ -202,6 +202,45 @@ function healthTiles() {
   strip.setAttribute("aria-label", "Last 14 days: " + (Object.keys(byDay).sort().map((d) => `${short(d)} ${say[byDay[d]]}`).join(", ") || "no checks"));
   const key = el("p", { className: "strip key" }, ...[["ok", "Healthy"], ["late", "Fixed later"], ["bad", "Problem"]].map(([c, t]) => el("span", {}, el("i", { className: c }), t)));
   return [big, list, el("div", { className: "tile" }, el("h3", { textContent: "Last 14 days" }), strip, key)];
+}
+
+// ---- the papers themselves: every PDF, on any day ----
+async function paper(d, read, button) {
+  const words = button.textContent;
+  read = read && navigator.pdfViewerEnabled !== false;         // a phone without a PDF viewer gets the file, to open in its own app
+  const tab = read ? window.open("", "_blank") : null;         // opened during the click, or the browser blocks it
+  if (tab) { tab.document.title = nice(d); tab.document.body.textContent = "Opening your paper…"; }
+  button.disabled = true;
+  button.textContent = "Opening…";
+  try {
+    const got = await rpc("nb_paper", { d });
+    if (!got) throw new Error();
+    const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(got.pdf), (c) => c.charCodeAt(0))], { type: "application/pdf" }));
+    if (tab) tab.location.replace(url);
+    else el("a", { href: url, download: got.name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 6e5);
+    say("");
+  } catch {
+    tab?.close();
+    say("That paper could not be opened. Check your connection and try again.", true);
+  } finally { button.disabled = false; button.textContent = words; }
+}
+function shelf() {                               // every paper, by month, the newest month open
+  const months = {};
+  for (const p of papers) (months[p.day.slice(0, 7)] ||= []).push(p);
+  return Object.entries(months).map(([m, list], n) => {
+    const name = new Date(m + "-15T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+    return el("details", { open: !n }, el("summary", {}, el("b", { textContent: name }), ` ${list.length} ${list.length === 1 ? "paper" : "papers"}`),
+      el("ol", {}, ...list.map((p) => {
+        const here = el("button", { type: "button", textContent: p.day === day ? "Open now" : "Open this day", disabled: p.day === day });
+        here.onclick = () => go(p.day);
+        const pdf = el("button", { type: "button", textContent: "PDF", hidden: !p.kept });
+        pdf.setAttribute("aria-label", `PDF of ${nice(p.day)}`);
+        pdf.onclick = () => paper(p.day, true, pdf);
+        return el("li", {}, el("p", { className: "from" }, el("b", { textContent: p.serial || "" }), ` ${short(p.day)}`),
+          el("h3", { textContent: p.title || "A quiet day in AI" }), el("div", { className: "acts" }, here, pdf));
+      })));
+  });
 }
 
 // ---- drawing ----
@@ -275,18 +314,16 @@ function draw() {
   $("newer").disabled = days.indexOf(day) <= 0;
   const main = $("main"), of = (k, w) => items.filter((i) => i.kind === k && (!w || i.where === w)), pics = pickPhotos(day);
   main.replaceChildren();
-  $("parts").replaceChildren();
   cover(pics.shift());
   const band = (name, note, photo, sizes) => el("div", { className: "band" }, shot(photo, sizes), el("h2", { textContent: name }), el("p", { textContent: note }));
-  const part = (cls, name, note, nodes) => {
+  const part = (cls, name, note, nodes, where = "today") => {
     if (!nodes.length) return;
     const head = band(name, note, pics.shift(), cls === "ten" ? "(max-width:760px) 100vw, 460px" : "(max-width:1160px) 100vw, 1112px");
     const body = cls === "ten" ? el("div", { className: "split" }, head, el("div", { className: "list" }, ...nodes))
                                : el("div", {}, head, el("div", { className: "grid" }, ...nodes));
-    main.append(el("section", { id: `part-${cls}`, className: cls }, el("div", { className: "wrap" }, body)));
-    const go = el("a", { href: `#part-${cls}`, textContent: name });
-    go.onclick = (e) => { e.preventDefault(); $(`part-${cls}`).scrollIntoView(); };      // the address keeps the day
-    $("parts").append(go);
+    const section = el("section", { id: `part-${cls}`, className: cls }, el("div", { className: "wrap" }, body));
+    section.dataset.view = where;
+    main.append(section);
   };
   const front = of("story", "front"), leadPhoto = pics.shift();
   part("front", "Front page", "Opening a story marks it as read.", front.map((i, n) => story(i, day, n ? null : leadPhoto)));
@@ -296,17 +333,37 @@ function draw() {
   part("ten", "Today's ten", "Tick them off as you go.", of("todo").map(todo));
   part("later", "Postponed earlier", "From the 30 days before this edition.", later.map(({ it, d }) => story(it, d)));
   if (stats?.length) {
-    part("mine", "Your dashboard", "It updates as you use this page.", [el("div")]);
+    part("mine", "Your dashboard", "It updates as you use this page.", [el("div")], "progress");
     $("part-mine").querySelector(".grid").id = "dash";
     dashboard();
   }
-  if (healthState()) part("health", "Health check", "Is your paper being sent?", healthTiles());
+  if (papers.length) {
+    part("shelf", "Past papers", "Go back to any day.", shelf(), "papers");
+    $("part-shelf").querySelector(".grid").prepend(el("p", { className: "saved" }, el("b", { textContent: "Where they are saved: " }),
+      "here in your notebook, and on your computer in Documents / AI Over Coffee. Each file has the paper's number, date and main headline as its name."));
+  }
+  $("pdf").hidden = !papers.find((p) => p.day === day)?.kept;
+  if (healthState()) part("health", "Health check", "Is your paper being sent?", healthTiles(), "progress");
   pill();
   progress();
+  show(view);
+}
+const VIEWS = [["today", "Today"], ["progress", "My progress"], ["papers", "Past papers"]];
+function show(name) {                            // one part of the notebook at a time
+  const has = (v) => !!document.querySelector(`main section[data-view=${v}]`);
+  view = has(name) ? name : "today";
+  for (const s of document.querySelectorAll("main section")) s.hidden = s.dataset.view !== view;
+  const latest = day === days[0];
+  $("parts").replaceChildren(...VIEWS.filter(([v]) => v === "today" || has(v)).map(([v, text]) => {
+    const b = el("button", { type: "button", textContent: v === "today" && !latest ? short(day) : text });      // an older paper is not today's
+    if (v === view) b.setAttribute("aria-current", "page");
+    b.onclick = () => { show(v); $("main").scrollIntoView(); };
+    return b;
+  }));
 }
 function message(...lines) { $("main").replaceChildren(...lines.map((t) => el("p", { className: "note wrap", textContent: t }))); }
 
-async function open(want) {
+async function openDay(want) {
   say("");
   day = days.includes(want) ? want : days[0];
   const data = await rpc("nb_range", { d1: shift(day, -30), d2: day });
@@ -343,9 +400,10 @@ async function start() {
     days = await rpc("nb_days", {});
     if (!days.length) return message("Your notebook is empty. It fills up with the next edition.");
     stats = await rpc("nb_stats", {}).catch(() => null);       // without it, only the dashboard is missing
-    health = await rpc("nb_health", {}).catch(() => null);
+    [health, papers] = await Promise.all([rpc("nb_health", {}).catch(() => null), rpc("nb_papers", {}).catch(() => [])]);
+    for (const p of papers) if (p.serial) numbers[p.day] = p.serial;
     for (const [id, m] of Object.entries(pending)) unsent(id, m);
-    await open(want);
+    await openDay(want);
     loadCup();
     if (Object.keys(pending).length) flush();
   } catch (e) {
@@ -353,9 +411,11 @@ async function start() {
     message("The notebook could not be reached.", "Check your connection and reload. If it keeps happening, the storage may be paused.");
   }
 }
-const go = (d) => open(d).catch(() => say("Could not open that edition. Check your connection.", true));
+const go = (d) => { view = "today"; return openDay(d).catch(() => say("Could not open that edition. Check your connection.", true)); };
 $("day").onchange = () => go($("day").value);
 $("older").onclick = () => go(days[days.indexOf(day) + 1]);
 $("newer").onclick = () => go(days[days.indexOf(day) - 1]);
+$("open").onclick = () => paper(day, true, $("open"));
+$("save").onclick = () => paper(day, false, $("save"));
 addEventListener("hashchange", start);
 start();

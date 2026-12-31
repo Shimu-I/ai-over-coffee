@@ -24,10 +24,14 @@
       <select id="day" aria-label="Edition"></select>
       <button id="newer" type="button">Newer</button>
     </nav>
+    <p id="pdf" hidden>
+      <button id="open" type="button">Read this paper</button>
+      <button id="save" type="button">Download PDF</button>
+    </p>
     <div id="progress"></div>
   </div>
 </header>
-<nav id="parts" aria-label="Sections" hidden></nav>
+<nav id="parts" aria-label="Notebook" hidden></nav>
 <main id="main"><p class="note wrap">Opening your notebook…</p></main>
 <p id="state" role="status" aria-live="polite"></p>
 <script src="app.js"></script>
