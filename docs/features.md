@@ -42,7 +42,10 @@ Switched on with the steps in [REPRODUCTION.md](REPRODUCTION.md), part 4.
   `scripts/aoc report` shows the last 7 days; `--month` this month; `--send` emails it.
 
 - Every past paper, by month. **Open this day** brings back that day's stories and answers, and **PDF** opens the paper itself.
-- **Worth reading**, on the page only: each day four strong stories from recent weeks that were not in the paper,
+- **AI, year by year**, under **Worth reading**: a column of years from 2010 to now. Each year lists its breakthroughs, new models
+  and big news, each with a link, from [site/timeline.json](../site/timeline.json). New models and news that four newsrooms told
+  are added by themselves from each day's paper.
+- **Picked for today**, on the page only: each day four strong stories from recent weeks that were not in the paper,
   and one landmark from [config/landmarks.yaml](../config/landmarks.yaml). They do not count in your totals or reports.
 - Four parts, one tap apart in the menu at the top: **Today**, **Worth reading**, **My progress** and **Past papers**. Buttons
   below the header go to each section of the part you are in.

@@ -67,6 +67,7 @@ The last page asks you to think about what you read, and the notebook shows whet
 - **Questions you can answer**: type and tick in the PDF itself, or in the notebook, which saves as you type.
 - **A cup that fills as you read**: in the notebook, each story you read drops a bean into the cup.
 - **Open to everyone**: anyone can read the notebook without an account. Your own answers and marks stay behind your key.
+- **AI, year by year**: over 100 breakthroughs, models and big news since 2010, each with a link, and it keeps growing.
 - **Older news worth reading**: the notebook adds a few strong stories from recent weeks and one landmark in AI each day.
 - **Every past paper**: open any earlier day from the notebook, with its answers and its PDF. Each file is named with the
   paper's number, date and main headline.
