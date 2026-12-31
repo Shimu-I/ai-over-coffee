@@ -228,17 +228,18 @@ async function years() {
   }
   const all = [...new Set(timeline.map((e) => e.when.slice(0, 4)))].sort();
   if (!all.includes(picked)) picked = all.at(-1);
-  const list = el("ol", { id: "year" });
+  const list = el("div", { id: "year" });
   const open = () => {
     for (const b of menu.children) b.setAttribute("aria-current", b.textContent === picked);
-    list.replaceChildren(...timeline.filter((e) => e.when.startsWith(picked)).map((e) => {
+    const mine = timeline.filter((e) => e.when.startsWith(picked));
+    list.replaceChildren(el("p", { className: "named" }, el("b", { textContent: picked }), `${mine.length} to read`), el("div", { className: "cards" }, ...mine.map((e) => {
       const [, m, d] = e.when.split("-");
-      const when = m ? new Date(`${picked}-${m}-${d || 15}T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", ...(d ? { day: "numeric" } : {}), timeZone: "UTC" }) : picked;
+      const when = m ? new Date(`${picked}-${m}-${d || 15}T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", ...(d ? { day: "numeric" } : {}), timeZone: "UTC" }) : "";
       const link = (text) => el("a", { href: safe(e.url), target: "_blank", rel: "noopener noreferrer", textContent: text });
-      return el("li", {}, el("p", { className: "from" }, el("b", { textContent: when }), `  ·  ${e.kind}  ·  ${e.by}`),
-        el("h3", {}, link(e.title)), el("p", { textContent: e.why }),
+      return el("article", {}, el("p", { className: "from" }, el("em", { className: e.kind.toLowerCase().split(" ")[0], textContent: e.kind }), when),
+        el("h3", {}, link(e.title)), el("p", { className: "by", textContent: e.by }), el("p", { textContent: e.why }),
         el("p", { className: "go" }, link(`Read on ${(e.url.split("/")[2] || "").replace(/^(www|en)\./, "")}`)));
-    }));
+    })));
   };
   const menu = el("div", { className: "column" }, ...all.map((y) => {
     const b = el("button", { type: "button", textContent: y });

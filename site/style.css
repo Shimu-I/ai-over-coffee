@@ -147,20 +147,30 @@ section.mine{background:var(--espresso)}
 .shelf .acts{margin:0;padding:0}
 @media(max-width:760px){.shelf li{grid-template-columns:1fr;gap:8px}}
 
-/* the years */
+/* the years: a line with a dot for each one; the picked year is the coffee-coloured dot */
 .years .grid{display:block}
-#years{display:grid;grid-template-columns:112px minmax(0,1fr);gap:0 36px;align-items:start;scroll-margin-top:84px}
-.column{position:sticky;top:76px;display:grid;gap:2px;max-height:calc(100vh - 88px);overflow-y:auto}
-.column button{min-height:38px;padding:0 16px;border-color:transparent;background:none;text-align:left;font:bold 19px var(--serif);color:var(--body)}
-.column button:hover{background:var(--milk)}
-.column button[aria-current=true]{background:var(--espresso);color:#fff}
-#year{margin:0;padding:0;list-style:none}
-#year li{padding:18px 0;border-bottom:1px solid var(--rule)}
-#year li:first-child{padding-top:4px}
-#year p{margin:0}
-#year h3{margin:5px 0 6px}
-#year .go{margin-top:8px;font:bold 15px var(--sans)}
-#year .go a{display:inline-block;padding:6px 0}
+#years{display:grid;grid-template-columns:132px minmax(0,1fr);gap:0 40px;align-items:start;margin-top:36px;scroll-margin-top:84px}
+.column{position:sticky;top:78px;display:grid;max-height:calc(100vh - 88px);overflow-y:auto;scrollbar-width:none}
+.column button{position:relative;display:flex;align-items:center;min-height:40px;padding:0 0 0 40px;border:0;border-radius:0;background:none;text-align:left;font:18px/1 var(--serif);color:var(--muted)}
+.column button::before{content:"";position:absolute;left:13px;top:0;bottom:0;width:2px;background:#d8c8b7}
+.column button:first-child::before{top:50%}.column button:last-child::before{bottom:50%}
+.column button::after{content:"";position:absolute;left:7px;top:50%;box-sizing:border-box;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:#fff;border:2px solid #b9a18c;transition:transform .15s,background .15s}
+.column button:hover{color:var(--ink)}
+.column button:hover::after{background:var(--crema);border-color:var(--crema)}
+.column button:focus-visible{outline-offset:-3px;border-radius:10px}
+.column button[aria-current=true]{color:var(--ink);font-size:28px;font-weight:bold;letter-spacing:-.01em}
+.column button[aria-current=true]::after{background:var(--crema);border-color:var(--espresso);border-width:3px;transform:scale(1.75)}
+#year .named{display:flex;align-items:baseline;gap:18px;margin:0 0 20px;font:17px var(--sans);color:var(--muted)}
+.named b{font:bold clamp(56px,9vw,104px)/.85 var(--serif);letter-spacing:-.03em;color:var(--espresso)}
+.cards{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.cards .from{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cards em{padding:5px 12px;border-radius:14px;font:bold 13px/1.3 var(--sans);color:#fff;background:var(--teal)}
+.cards em.breakthrough{background:var(--crema);color:var(--espresso)}
+.cards em.research{background:#6b4a35}.cards em.news{background:var(--espresso)}
+.cards h3{margin:12px 0 4px}
+.cards .by{margin-bottom:10px;font:15px var(--sans);color:var(--muted)}
+.cards .go{margin:auto 0 0;padding-top:12px;font:bold 15px var(--sans)}
+.cards .go a{display:inline-block;padding:6px 0}
 
 /* month by month */
 .record .grid{display:block}
@@ -240,8 +250,12 @@ header .wrap{padding-top:322px;padding-bottom:28px}
 #nav select{flex:1 1 0;min-width:0;padding-left:14px}
 #nav button{padding-left:14px;padding-right:14px}
 section{padding:36px 0}
-#years{grid-template-columns:66px minmax(0,1fr);gap:0 16px}
-.column button{padding:0 12px;font-size:17px}
+#years{grid-template-columns:70px minmax(0,1fr);gap:0 12px;margin-top:24px}
+.column button{padding-left:27px;font-size:16px}
+.column button::before{left:10px}.column button::after{left:4px}
+.column button[aria-current=true]{font-size:18px}
+.column button[aria-current=true]::after{transform:scale(1.35)}
+.cards article{padding:18px}
 .band{min-height:190px;padding:22px}
 article.lead{min-height:520px;padding:22px}
 .lead .shot::after{background:linear-gradient(0deg,rgba(42,23,18,.96) 0%,rgba(42,23,18,.88) 55%,rgba(42,23,18,.15) 100%)}
