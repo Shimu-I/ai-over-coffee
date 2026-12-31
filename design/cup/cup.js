@@ -1,9 +1,8 @@
-// The cup in the header. One bean floats for each story of the day; reading a story drops its bean into the cup and
-// the coffee rises, and its latte art gets clearer. Loaded after the page works, and never needed by it.
+// The 3D cup the header's pictures are taken from. The page itself never loads this file: running it live was slow on
+// ordinary computers. To take the pictures again after a change: python scripts/cup_pictures.py
 import * as T from "./vendor/three.min.js";
 
 const TAU = Math.PI * 2, FLOOR = 0.95, FULL = 1.8;                  // coffee height when empty and when full
-const ease = (t) => t * t * (3 - 2 * t);
 const wide = (y) => 0.72 + 0.66 * (1 - Math.pow(1 - Math.min(1, Math.max(0, y) / 1.25), 2.3)) + 0.035 * y;  // inner radius at a height
 function dice(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }     // the same speckles every time
 
@@ -110,7 +109,7 @@ function beanShape() {
 }
 
 export function startCup(canvas) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true;
@@ -120,7 +119,7 @@ export function startCup(canvas) {
   const sun = new T.DirectionalLight("#ffe3bf", 3.3);              // low window light from the left, as in the photos
   sun.position.set(-5.5, 6.5, 3.2);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 5; sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.07;
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.07;
   Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 18 });
   scene.add(sun, new T.HemisphereLight("#ffe9cf", "#2a1712", 0.45));
 
@@ -172,107 +171,39 @@ export function startCup(canvas) {
   latte.rotation.z = 0.25;
   black.receiveShadow = latte.receiveShadow = true;
   cup.add(black, latte);
-  const ring = new T.Mesh(new T.RingGeometry(0.9, 1, 64), new T.MeshBasicMaterial({ color: "#f0c48c", transparent: true, opacity: 0, depthWrite: false }));
-  ring.rotation.x = -Math.PI / 2;
-  cup.add(ring);
-
-  const puff = softDisc("255,240,224"), steam = [];
-  for (let i = 0; i < 9; i++) {
-    const s = new T.Sprite(new T.SpriteMaterial({ map: puff, transparent: true, opacity: 0, depthWrite: false }));
-    steam.push({ s, at: i / 9, turn: i * 2.4 });
-    cup.add(s);
-  }
-
   const shape = beanShape(), skin = new T.MeshPhysicalMaterial({ color: "#6b3a1e", roughness: 0.42, clearcoat: 0.45, clearcoatRoughness: 0.35 });
   for (const [x, z, turn] of [[-2.52, 0.7, 0.4], [-2.3, 1.25, 2.1], [-2.62, 0.2, 1.2], [1.2, 2.42, 0.9], [0.75, 2.6, 2.6]]) {   // a few at rest on the board
     const b = solid(new T.Mesh(shape, skin));
     b.position.set(x, -0.02, z); b.rotation.set(-Math.PI / 2, 0, turn); all.add(b);
   }
-  let beans = [], level = FLOOR, target = FLOOR, art = 0, artTo = 0, splash = 1, known = false;
-  function makeBeans(n) {
-    for (const b of beans) all.remove(b.mesh);
-    beans = Array.from({ length: n }, (_, i) => {
-      const mesh = solid(new T.Mesh(shape, skin)), a = i * 2.39996;       // golden angle: evenly spread, never in rows
-      mesh.rotation.set(a * 3, a * 5, a);
-      all.add(mesh);
-      return { mesh, a, r: 2.5 + 0.6 * ((i * 0.618) % 1), y: 1.3 + 2.1 * ((i * 0.382) % 1), t: 0, in: false, hit: false };
-    });
-  }
-  function set(read, total) {
-    if (beans.length !== total) { makeBeans(total); known = false; }
-    beans.forEach((b, i) => {
-      const into = i < read;
-      if (into !== b.in) { b.in = into; b.hit = false; if (!known) { b.t = into ? 1 : 0; b.hit = into; } }
-    });
-    target = FLOOR + (FULL - FLOOR) * (total ? read / total : 0);
-    artTo = total ? Math.pow(read / total, 0.8) : 0;               // the pattern gets clearer with every story
-    if (!known) { level = target; art = artTo; }
-    known = true;
-    if (!running) frame(performance.now());
-  }
+  const bean = new T.Mesh(shape, skin);
+  bean.visible = false;
+  scene.add(bean);
 
-  const aim = { x: 0, y: 0 }, now = { x: 0, y: 0 };
-  let spin = 0, push = 0, grab = null;
-  addEventListener("pointermove", (e) => {
-    aim.x = (e.clientX / innerWidth) * 2 - 1; aim.y = (e.clientY / innerHeight) * 2 - 1;
-    if (grab !== null) { push = (e.clientX - grab) * 0.008; spin += push; grab = e.clientX; }
-  }, { passive: true });
-  canvas.addEventListener("pointerdown", (e) => { grab = e.clientX; });
-  for (const n of ["pointerup", "pointercancel"]) addEventListener(n, () => { grab = null; });
-
-  function size() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  function snap(w, h) {
+    renderer.setPixelRatio(1);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    const far = Math.max(13.4, 12.6 / Math.min(1.1, camera.aspect));
-    camera.position.set(0, far * 0.6, far * 0.8);
-    camera.lookAt(0, 0.95, 0);
     camera.updateProjectionMatrix();
-  }
-  const mouth = new T.Vector3(), home = new T.Vector3();
-  let running = false, seen = true, last = 0;
-  function frame(ms) {
-    const dt = Math.min(0.05, (ms - last) / 1000 || 0.016), s = ms / 1000;
-    last = ms;
-    now.x += (aim.x - now.x) * dt * 3; now.y += (aim.y - now.y) * dt * 3;
-    if (grab === null) { push *= 1 - dt * 2.5; spin += push; }
-    all.rotation.set(now.y * 0.07, -0.55 + now.x * 0.22 + spin + Math.sin(s * 0.35) * 0.06, 0);
-    level += (target - level) * dt * 2; art += (artTo - art) * dt * 1.2;
-    const r = wide(level) - 0.004;
-    black.position.y = level; black.scale.setScalar(r);
-    latte.position.y = level + 0.004; latte.scale.setScalar(r); latte.material.opacity = art; latte.visible = art > 0.01;
-    splash = Math.min(1, splash + dt * 1.1);
-    ring.position.y = level + 0.01; ring.scale.setScalar(0.08 + ease(splash) * (r - 0.1)); ring.material.opacity = 0.6 * (1 - splash);
-    for (const p of steam) {
-      const t = (s * 0.12 + p.at) % 1;
-      p.s.position.set(Math.sin(t * 5 + p.turn) * 0.34 * (0.4 + t), level + 0.25 + t * 2.7, Math.cos(t * 4 + p.turn) * 0.22);
-      p.s.scale.setScalar(0.55 + t * 1.5); p.s.material.opacity = 0.17 * Math.sin(Math.PI * t);
-    }
-    mouth.set(0, level - 0.25, 0);
-    for (const b of beans) {
-      b.t = Math.max(0, Math.min(1, b.t + (b.in ? dt : -dt) * 0.85));
-      const a = b.a + s * 0.09, t = ease(b.t);
-      home.set(Math.cos(a) * b.r, b.y + Math.sin(s * 0.8 + b.a) * 0.09, Math.sin(a) * b.r);
-      b.mesh.position.lerpVectors(home, mouth, t);
-      b.mesh.position.y += Math.sin(Math.PI * t) * 1.9;             // over the rim, then down
-      b.mesh.rotation.x += dt * (0.25 + b.t * 5 * (1 - b.t)); b.mesh.rotation.y += dt * 0.18;
-      b.mesh.visible = b.t < 0.985;
-      if (b.in && !b.hit && b.t > 0.93) { b.hit = true; splash = 0; }
-    }
     renderer.render(scene, camera);
+    return canvas.toDataURL("image/png");
   }
-  const loop = (ms) => { if (running) { frame(ms); requestAnimationFrame(loop); } };
-  function wake() {
-    const go = seen && !document.hidden;
-    if (go && !running) { running = true; last = performance.now(); requestAnimationFrame(loop); }
-    running = go;
-  }
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; wake(); }).observe(canvas);   // rests when out of sight
-  document.addEventListener("visibilitychange", wake);
-  new ResizeObserver(size).observe(canvas);
-  canvas.addEventListener("webglcontextlost", () => { running = false; document.body.classList.remove("cup"); });
-  size();
-  return { set };
+  return {
+    cup(full) {                                                    // 0 is empty, 1 is every story read
+      const level = FLOOR + (FULL - FLOOR) * full, r = wide(level) - 0.004;
+      all.visible = true; bean.visible = false;
+      all.rotation.y = -0.55;
+      black.position.y = level; black.scale.setScalar(r);
+      latte.position.y = level + 0.004; latte.scale.setScalar(r);
+      latte.material.opacity = Math.pow(full, 0.8); latte.visible = full > 0;     // the pattern gets clearer with every story
+      camera.fov = 30; camera.position.set(0, 13.4 * 0.6, 13.4 * 0.8); camera.lookAt(0, 0.95, 0);
+      return snap(1380, 1200);
+    },
+    bean(turn) {
+      all.visible = false; bean.visible = true;
+      bean.rotation.set(...turn);
+      camera.fov = 5; camera.position.set(0, 3, 4); camera.lookAt(0, 0, 0);
+      return snap(120, 120);
+    },
+  };
 }

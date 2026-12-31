@@ -65,6 +65,11 @@ class SitePhotoTests(unittest.TestCase):
             listed = json.loads((Path(tmp) / "photos.json").read_text())
             self.assertEqual([p["name"] for p in listed], ["01", "02"])
             self.assertTrue((Path(tmp) / "01-s.webp").stat().st_size < 80_000)
+            self.assertTrue((Path(tmp) / "01-b.webp").stat().st_size < 15_000)
+
+    def test_the_cup_has_every_picture_the_page_asks_for(self):
+        for name in [f"{n}{s}" for n in range(7) for s in ("", "-s")] + ["bean0", "bean1", "bean2"]:
+            self.assertLess(100, (ROOT / "site" / "cup" / f"{name}.webp").stat().st_size, name)
 
 
 class SubjectTests(unittest.TestCase):

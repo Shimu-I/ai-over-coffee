@@ -12,10 +12,13 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<nav id="parts" aria-label="Notebook" hidden></nav>
 <header id="top">
   <a id="pill" href="#part-health" hidden></a>
   <div class="shot" id="cover"></div>
-  <canvas id="cup" aria-hidden="true"></canvas>
+  <div id="cup" aria-hidden="true"><div class="stage">
+    <div class="float"></div><div class="float"></div><div class="float"></div><i class="steam"></i><i class="steam"></i>
+  </div></div>
   <div class="wrap">
     <p class="brand"><span id="serial" hidden></span><span>AI Over Coffee</span></p>
     <h1 id="title">My notebook</h1>
@@ -32,7 +35,6 @@
     <p id="guest" hidden>What you mark and write here stays on this device. To save it to your notebook, open this page from your morning email.</p>
   </div>
 </header>
-<nav id="parts" aria-label="Notebook" hidden></nav>
 <main id="main"><p class="note wrap">Opening your notebook…</p></main>
 <p id="state" role="status" aria-live="polite"></p>
 <script src="app.js"></script>

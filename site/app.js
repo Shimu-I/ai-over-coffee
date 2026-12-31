@@ -2,7 +2,7 @@
 // Everything here is drawn with textContent, so nothing in a headline or an answer can run as code.
 const $ = (id) => document.getElementById(id);
 const KEY = "aoc-key", PENDING = "aoc-pending";
-let cfg, days = [], day = "", items = [], marks = {}, later = [], photos = [], numbers = {}, stats = null, health = null, papers = [], view = "today", timer = 0, sending = false;
+let cfg, days = [], day = "", items = [], marks = {}, later = [], picks = [], photos = [], numbers = {}, stats = null, health = null, papers = [], view = "today", timer = 0, sending = false;
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -49,7 +49,7 @@ function change(d, item, patch) {
   clearTimeout(timer);
   timer = setTimeout(flush, "note" in patch ? 700 : 50);
   progress();
-  dashboard();
+  if (view === "progress") { dashboard(); record(); }
 }
 async function flush(leaving = false) {
   if (!key) return say("Saved on this device");             // a visitor: nothing is sent
@@ -95,18 +95,44 @@ function shot(p, sizes, eager = false) {
   box.append(img);
   return box;
 }
-let cup = null, poured = [0, 0];
-function pour(read, total) { poured = [read, total]; cup?.set(read, total); }
-async function loadCup() {      // extra decoration, about 190 kB: after the page works, and not when less motion or data is wanted
-  if (cup || matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData) return;
-  try {
-    const { startCup } = await import("./cup.js");
-    cup = startCup($("cup"));
-    document.body.classList.add("cup");
-    cup.set(...poured);
-  } catch { /* no 3D here: the photo alone is fine */ }
+// ---- the cup: pictures of a 3D cup at seven levels (design/cup), so it costs a phone or laptop almost nothing ----
+let beans = [], level = -1;
+function fillCup(read, total) {
+  const box = $("cup").firstElementChild, next = total ? (read === total ? 6 : Math.min(5, Math.ceil((6 * read) / total))) : 0;
+  if (next !== level) {
+    level = next;
+    const img = el("img", { alt: "", decoding: "async", sizes: "(max-width:760px) 100vw, 700px" });
+    img.srcset = `cup/${next}-s.webp 690w, cup/${next}.webp 1380w`;
+    img.src = `cup/${next}.webp`;
+    img.decode().catch(() => {}).then(() => {               // the old level stays until the new one can be shown
+      if (level !== next) return;
+      const old = [...box.querySelectorAll(".level")];
+      img.className = "level";
+      box.append(img);
+      setTimeout(() => old.forEach((o) => o.remove()), 700);
+    });
+  }
+  if (beans.length !== total) {
+    for (const b of beans) b.remove();
+    const floats = [...box.querySelectorAll(".float")];
+    beans = Array.from({ length: total }, (_, i) => {       // evenly spread around the cup; the far ones go behind it
+      const a = i * 2.39996, far = 2.5 + 0.6 * ((i * 0.618) % 1), y = 1.3 + 2.1 * ((i * 0.382) % 1), z = Math.sin(a) * far;
+      const img = el("img", { src: `cup/bean${i % 3}.webp`, alt: "", className: "bean" });
+      const left = 50 + (Math.cos(a) * far * 100) / 8.26, top = 50 - (((y - 0.95) * 0.8 - z * 0.6) * 100) / 7.18;
+      Object.assign(img.style, { left: `${left}%`, top: `${top}%` });
+      img.style.setProperty("--x", `${((50 - left) / 5) * 100}%`);          // the way into the cup, in bean widths (one is 5% of the stage)
+      img.style.setProperty("--y", `${((36 - top) / 5.75) * 100}%`);
+      floats[z < 0 ? 0 : 1 + (i % 2)].append(img);
+      return img;
+    });
+  }
+  beans.forEach((b, i) => b.classList.toggle("in", i < read));
 }
-function cover(p) { const c = shot(p, "100vw", true); c.id = "cover"; $("cover").replaceWith(c); }
+function cover(p) {
+  const c = el("div", { className: "shot", id: "cover" });
+  if (p) c.append(el("img", { alt: "", src: `photos/${p.name}-b.webp` }));       // already soft and dark: nothing to compute while scrolling
+  $("cover").replaceWith(c);
+}
 
 // ---- the dashboard: read only, counted from the marks and answers ----
 function count(d, item, m, by) {                 // keeps the day's counts right without asking the server again
@@ -162,6 +188,31 @@ function dashboard() {
       row("Questions answered", sum("answered"), sum("questions")), row("To-dos ticked", sum("done"), sum("todos"))),
     el("div", { className: "tile" }, el("h3", { textContent: "Day by day" }), cal,
       el("p", { className: "from", textContent: "Each cup is a day's paper. It fills with the share of stories you read." })));
+}
+
+// ---- the record: every month and year since the first paper ----
+function record() {
+  const box = $("record");
+  if (!box || !stats?.length) return;
+  const add = (map, k, s) => {
+    const t = map.get(k) || map.set(k, { days: 0, active: 0, stories: 0, read: 0, answered: 0, done: 0 }).get(k);
+    t.days++;
+    t.active += active(s);
+    for (const f of ["stories", "read", "answered", "done"]) t[f] += s[f];
+  };
+  const years = new Map(), months = new Map();
+  for (const s of stats) { add(years, s.day.slice(0, 4), s); add(months, s.day.slice(0, 7), s); }
+  const line = (name, t, tag) => {
+    const fill = el("i"), track = el("div", { className: "track" }, fill), share = t.stories ? Math.round((100 * t.read) / t.stories) : 0;
+    fill.style.width = `${share}%`;
+    track.setAttribute("aria-hidden", "true");
+    return el(tag, { className: "month" }, el("b", { textContent: name }), track,
+      el("span", { textContent: `${t.read} of ${t.stories} stories read (${share}%)` }), el("span", { textContent: `${t.active} of ${t.days} days active` }),
+      el("span", { textContent: `${t.answered} answered, ${t.done} ticked` }));
+  };
+  box.replaceChildren(...[...years].reverse().map(([y, t]) => el("div", { className: "year" }, line(y, t, "div"),
+    el("ol", {}, ...[...months].filter(([m]) => m.startsWith(y)).reverse().map(([m, v]) =>
+      line(new Date(m + "-15T12:00:00Z").toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }), v, "li"))))));
 }
 
 // ---- health: what the checker found (scripts/watch.py runs it five times a day) ----
@@ -297,7 +348,7 @@ function progress() {
   const mark = (i) => marks[`${day} ${i.id}`] || {}, kind = (k) => items.filter((i) => i.kind === k);
   const st = kind("story"), qs = kind("question"), ts = kind("todo");
   const read = st.filter((i) => mark(i).status === "read").length, put = st.filter((i) => mark(i).status === "postponed").length;
-  pour(read, st.length);
+  fillCup(read, st.length);
   if (!st.length) return $("progress").replaceChildren();
   const part = (n) => { const i = el("i"); i.style.width = `${(100 * n) / st.length}%`; return i; };
   const tally = (n, text) => el("span", {}, el("b", { textContent: n }), text);
@@ -331,6 +382,7 @@ function draw() {
                                : el("div", {}, head, el("div", { className: "grid" }, ...nodes));
     const section = el("section", { id: `part-${cls}`, className: cls }, el("div", { className: "wrap" }, body));
     section.dataset.view = where;
+    section.dataset.name = name;
     main.append(section);
   };
   const front = of("story", "front"), leadPhoto = pics.shift();
@@ -339,12 +391,13 @@ function draw() {
   part("research", "Research radar", "New papers.", of("story", "research").map((i) => story(i, day)));
   part("think", "Think it over", "Your answers save as you type.", of("question").map(question));
   part("ten", "Today's ten", "Tick them off as you go.", of("todo").map(todo));
-  part("older", "Older, still worth reading", "Strong stories from recent weeks, and one landmark in AI.", of("older").map((i) => story(i, day)));
+  part("older", "Worth reading", "Older news that still matters, and one landmark in AI. New picks each day.", of("older").map((i) => story(i, day)), "worth");
+  part("before", "Earlier picks", "From the 30 days before.", picks.map(({ it, d }) => story(it, d)), "worth");
   part("later", "Postponed earlier", "From the 30 days before this edition.", later.map(({ it, d }) => story(it, d)));
   if (stats?.length) {
     part("mine", "Your dashboard", "It updates as you use this page.", [el("div")], "progress");
     $("part-mine").querySelector(".grid").id = "dash";
-    dashboard();
+    part("record", "Month by month", "Kept for good, since your first paper.", [el("div", { id: "record" })], "progress");
   }
   if (papers.length) {
     part("shelf", "Past papers", "Go back to any day.", shelf(), "papers");
@@ -357,11 +410,20 @@ function draw() {
   progress();
   show(view);
 }
-const VIEWS = [["today", "Today"], ["progress", "My progress"], ["papers", "Past papers"]];
+const VIEWS = [["today", "Today"], ["worth", "Worth reading"], ["progress", "My progress"], ["papers", "Past papers"]];
 function show(name) {                            // one part of the notebook at a time
   const has = (v) => !!document.querySelector(`main section[data-view=${v}]`);
   view = has(name) ? name : "today";
   for (const s of document.querySelectorAll("main section")) s.hidden = s.dataset.view !== view;
+  if (view === "progress") { dashboard(); record(); }          // counted only when looked at
+  const parts = [...document.querySelectorAll("main section:not([hidden])")];
+  $("jump")?.remove();
+  if (parts.length > 1) $("main").prepend(el("nav", { id: "jump", className: "wrap" }, ...parts.map((s) => {
+    const b = el("button", { type: "button", textContent: s.dataset.name });
+    b.onclick = () => s.scrollIntoView();
+    return b;
+  })));
+  $("jump")?.setAttribute("aria-label", "On this page");
   const latest = day === days[0];
   $("parts").replaceChildren(...VIEWS.filter(([v]) => v === "today" || has(v)).map(([v, text]) => {
     const b = el("button", { type: "button", textContent: v === "today" && !latest ? short(day) : text });      // an older paper is not today's
@@ -372,10 +434,11 @@ function show(name) {                            // one part of the notebook at 
 }
 function message(...lines) { $("main").replaceChildren(...lines.map((t) => el("p", { className: "note wrap", textContent: t }))); }
 
-async function openDay(want) {
+const month = (d) => rpc("nb_range", { d1: shift(d, -30), d2: d });
+async function openDay(want, early = null) {
   say("");
   day = days.includes(want) ? want : days[0];
-  const data = await rpc("nb_range", { d1: shift(day, -30), d2: day });
+  const data = early?.editions.some((e) => e.day === day) ? early : await month(day);
   marks = {};
   for (const m of data.marks) marks[`${m.day} ${m.item}`] = { status: m.status, note: m.note };
   Object.assign(marks, pending);
@@ -386,6 +449,7 @@ async function openDay(want) {
   items = data.editions.find((e) => e.day === day)?.items || [];
   later = data.editions.filter((e) => e.day !== day).reverse().flatMap((e) =>
     e.items.filter((it) => ["story", "older"].includes(it.kind) && marks[`${e.day} ${it.id}`]?.status === "postponed").map((it) => ({ it, d: e.day })));
+  picks = data.editions.filter((e) => e.day !== day).reverse().flatMap((e) => e.items.filter((it) => it.kind === "older").map((it) => ({ it, d: e.day })));
   history.replaceState(null, "", `#${day}`);          // also takes the key out of the address bar
   draw();
   if (want && want !== day) say(`There is no edition for ${want}, so this is the latest one.`);
@@ -396,23 +460,22 @@ function unsent(id, m) {          // work kept on this device that the server's 
   if (s) count(d, item, m, 1);
 }
 async function start() {
-  if (!photos.length) {
-    try { photos = await (await fetch("photos/photos.json")).json(); } catch { photos = []; }      // no photos: a plain header
-    if (!day) cover(pickPhotos(new Date().toISOString().slice(0, 10))[0]);
-  }
-  const [want, given] = location.hash.slice(1).split(".");
+  const [asked, given] = location.hash.slice(1).split("."), want = /^\d{4}-\d\d-\d\d$/.test(asked) ? asked : "";
   if (given) { key = given; store.set(KEY, key); history.replaceState(null, "", `#${want}`); }
+  const guess = want || new Date(Date.now() + 6 * 36e5).toISOString().slice(0, 10);        // today in Dhaka
+  const json = (url) => fetch(url).then((r) => r.json());
   try {
-    cfg = cfg || await (await fetch("config.json")).json();
+    const pics = photos.length ? photos : json("photos/photos.json").catch(() => []);       // no photos: a plain header
+    cfg = cfg || await json("config.json");
     if (!cfg.api) return message("The notebook is not switched on yet.");
-    days = await rpc("nb_days", {});
+    const soft = (name, none) => rpc(name, {}).catch(() => none);       // without these only the dashboard, health or papers are missing
+    let early;                                              // everything is asked for at once, so the page waits only one time
+    [photos, days, stats, health, papers, early] = await Promise.all([pics, rpc("nb_days", {}), soft("nb_stats", null),
+      soft("nb_health", null), soft("nb_papers", []), month(guess).catch(() => null)]);
     if (!days.length) return message("Your notebook is empty. It fills up with the next edition.");
-    stats = await rpc("nb_stats", {}).catch(() => null);       // without it, only the dashboard is missing
-    [health, papers] = await Promise.all([rpc("nb_health", {}).catch(() => null), rpc("nb_papers", {}).catch(() => [])]);
     for (const p of papers) if (p.serial) numbers[p.day] = p.serial;
     for (const [id, m] of Object.entries(pending)) unsent(id, m);
-    await openDay(want);
-    loadCup();
+    await openDay(want, early);
     $("guest").hidden = !!key;
     if (key && Object.keys(pending).length) flush();
   } catch (e) {

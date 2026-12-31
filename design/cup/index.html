@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8"><title>Taking the cup's pictures</title><link rel="icon" href="data:,">
+<p id="say">Working...</p><canvas id="cup"></canvas>
+<script type="module">
+import { startCup } from "./cup.js";
+const say = document.getElementById("say"), save = (name, png) => fetch("/" + name, { method: "POST", body: png });
+const cup = startCup(document.getElementById("cup"));
+for (let i = 0; i <= 6; i++) await save(`${i}`, cup.cup(i / 6));
+for (const [i, turn] of [[0.5, 0.4, 0.6], [1.0, 2.4, 1.9], [-0.4, 0.3, 2.6]].entries()) await save(`bean${i}`, cup.bean(turn));
+say.textContent = "Done. The pictures are in site/cup.";
+</script>

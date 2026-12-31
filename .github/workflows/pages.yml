@@ -39,8 +39,7 @@ jobs:
         run: |
           v=${GITHUB_SHA::8}
           sed -i "s/href=\"style.css\"/href=\"style.css?v=$v\"/; s/src=\"app.js\"/src=\"app.js?v=$v\"/" site/index.html
-          sed -i "s#import(\"./cup.js\")#import(\"./cup.js?v=$v\")#" site/app.js
-          grep -q "app.js?v=$v" site/index.html && grep -q "style.css?v=$v" site/index.html && grep -q "cup.js?v=$v" site/app.js
+          grep -q "app.js?v=$v" site/index.html && grep -q "style.css?v=$v" site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
