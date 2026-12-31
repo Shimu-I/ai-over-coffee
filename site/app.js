@@ -18,11 +18,12 @@ function el(tag, props = {}, ...kids) {
   return n;
 }
 function say(text, bad = false) { $("state").textContent = text; $("state").className = bad ? "bad" : ""; }
+const year = (d) => d.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: "numeric" };      // only when it is another year
 function nice(d) {
-  return new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  return new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", ...year(d), timeZone: "UTC" });
 }
 function short(d) {
-  return new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  return new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", ...year(d), timeZone: "UTC" });
 }
 function shift(d, n) { return new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10); }
 
@@ -231,8 +232,9 @@ function shelf() {                               // every paper, by month, the n
   for (const p of papers) (months[p.day.slice(0, 7)] ||= []).push(p);
   return Object.entries(months).map(([m, list], n) => {
     const name = new Date(m + "-15T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-    return el("details", { open: !n }, el("summary", {}, el("b", { textContent: name }), ` ${list.length} ${list.length === 1 ? "paper" : "papers"}`),
-      el("ol", {}, ...list.map((p) => {
+    const box = el("details", {}, el("summary", {}, el("b", { textContent: name }), ` ${list.length} ${list.length === 1 ? "paper" : "papers"}`),
+      el("ol"));
+    const fill = () => box.lastChild.childElementCount || box.lastChild.append(...list.map((p) => {      // only when opened: years add up
         const here = el("button", { type: "button", textContent: p.day === day ? "Open now" : "Open this day", disabled: p.day === day });
         here.onclick = () => go(p.day);
         const pdf = el("button", { type: "button", textContent: "PDF", hidden: !p.kept });
@@ -240,7 +242,10 @@ function shelf() {                               // every paper, by month, the n
         pdf.onclick = () => paper(p.day, true, pdf);
         return el("li", {}, el("p", { className: "from" }, el("b", { textContent: p.serial || "" }), ` ${short(p.day)}`),
           el("h3", { textContent: p.title || "A quiet day in AI" }), el("div", { className: "acts" }, here, pdf));
-      })));
+      }));
+    box.ontoggle = () => box.open && fill();
+    if (!n) { fill(); box.open = true; }
+    return box;
   });
 }
 
@@ -310,7 +315,9 @@ function draw() {
   $("title").textContent = nice(day);
   document.title = `${nice(day)}: AI Over Coffee`;
   $("nav").hidden = $("parts").hidden = false;
-  $("day").replaceChildren(...days.map((d) => el("option", { value: d, textContent: numbers[d] ? `${numbers[d]}, ${short(d)}` : short(d), selected: d === day })));
+  const near = days.slice(0, 60);                       // older ones are under Past papers
+  if (!near.includes(day)) near.push(day);
+  $("day").replaceChildren(...near.map((d) => el("option", { value: d, textContent: numbers[d] ? `${numbers[d]}, ${short(d)}` : short(d), selected: d === day })));
   $("older").disabled = days.indexOf(day) >= days.length - 1;
   $("newer").disabled = days.indexOf(day) <= 0;
   const main = $("main"), of = (k, w) => items.filter((i) => i.kind === k && (!w || i.where === w)), pics = pickPhotos(day);
