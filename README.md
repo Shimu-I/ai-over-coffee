@@ -98,6 +98,7 @@ More in the [roadmap](docs/roadmap.md) and [ideas](docs/ideas.md).
 ## Documentation
 
 - **[Guide](docs/GUIDE.md)**: why it is needed, how to use it each day and how it works
+- **[The 6:00 start](docs/MORNING-KEY.md)**: how to make, replace and test its GitHub key
 - **[Software architecture](docs/ARCHITECTURE.md)**: the parts, the data and how they fit together
 - **[Engineering decisions](docs/ENGINEERING-DECISIONS.md)**: what we chose, and why
 - **[Problems and solutions](docs/PROBLEMS-AND-SOLUTIONS.md)**: what went wrong, and how we fixed it

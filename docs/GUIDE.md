@@ -140,6 +140,7 @@ Commit and push, and the next paper uses the change.
 |---|---|
 | An email says "today's paper was not sent" | It holds the error and a link to the run. Later tries follow by themselves until about 15:17 in Dhaka |
 | No paper and no error email | Check spam. GitHub can start late or skip a start. A computer with the hourly download set up starts a missed paper itself. You can also use **Actions > Daily edition > Run workflow** |
+| The paper comes late most days | The key for the 6:00 start may have expired. [Make a new one](MORNING-KEY.md) |
 | The papers have stopped | GitHub pauses schedules after 60 days without changes to the repository. Open **Actions > Daily edition** and enable it again |
 | The run fails at sending | The Gmail App Password may have been removed. The error email cannot be sent then either, so look for GitHub's own email about a failed run. Make a new one and update the secret `AOC_SMTP_PASSWORD` |
 | "This notebook is private" | Open it once from the button in the email. That device then remembers it |

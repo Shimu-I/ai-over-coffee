@@ -1,5 +1,5 @@
 -- Optional: starts the daily paper at 06:00 in Dhaka, because GitHub's own schedule can be late or skip a day.
--- It needs a GitHub key saved in Supabase's Vault under the name github_start_key (see docs/REPRODUCTION.md).
+-- It needs a GitHub key saved in Supabase's Vault under the name github_start_key (see docs/MORNING-KEY.md).
 -- Without that key it does nothing. Starting a paper that is already made does nothing either.
 -- In your own copy, change the repository name below.
 

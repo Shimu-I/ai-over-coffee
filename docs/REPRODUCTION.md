@@ -82,10 +82,7 @@ To lock out an old link, delete the row in `notebook.owner` and repeat steps 2 t
 
 GitHub's schedule can be late or skip a day. Supabase can start the paper at 06:00 (Dhaka) instead:
 
-1. On GitHub, make a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for this repository
-   only, with one permission: **Actions: Read and write**.
-2. In Supabase, open **Integrations > Vault** and add a secret named `github_start_key` with the token as its value.
-3. Put your repository name in `notebook/morning-start.sql`, and run it in the SQL editor.
+[The 6:00 start](MORNING-KEY.md) shows how to make the key it needs, save it and test it.
 
 GitHub's own schedule stays on as a backup, and only one paper is made a day. To stop it, delete the token on GitHub.
 

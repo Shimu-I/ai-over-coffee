@@ -10,6 +10,7 @@ Everything here is numbered so the story reads in order.
 | [PROBLEMS-AND-SOLUTIONS.md](PROBLEMS-AND-SOLUTIONS.md) | What went wrong while building it, and how it was solved |
 | [STRUCTURE.md](STRUCTURE.md) | The folder layout and the rules for where things go |
 | [REPRODUCTION.md](REPRODUCTION.md) | How to run your own copy, step by step |
+| [MORNING-KEY.md](MORNING-KEY.md) | How to make, replace and test the key for the 6:00 start |
 | [decisions/](decisions/) | One short file per decision we took, numbered `NNNN-slug.md` |
 | [patches/](patches/) | One file per patch, numbered `NNN-slug.md`: what changed, how it was tested |
 | [features.md](features.md) | What the paper does today, and how to check the schedule yourself |
