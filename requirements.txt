@@ -1,6 +1,7 @@
 # Only what the code actually uses. Minimums are the current stable releases;
+# The upper limits keep a future big change from breaking the paper on its own.
 # Dependabot opens a pull request when a newer one appears.
-PyYAML>=6.0.4      # configuration and learning content
-Pillow>=13.0.0     # front-page photos
-reportlab>=5.2.0   # PDF layout (pure Python)
-pypdf>=7.4.2       # re-opens each finished PDF to check it
+PyYAML>=6.0.4,<7      # configuration and learning content
+Pillow>=13.0.0,<14     # front-page photos
+reportlab>=5.2.0,<6   # PDF layout (pure Python)
+pypdf>=7.4.2,<8       # re-opens each finished PDF to check it
