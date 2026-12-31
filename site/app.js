@@ -221,7 +221,7 @@ async function years() {
   const box = $("years");
   if (!timeline) {
     box.textContent = "Opening the years…";
-    const [list, own] = await Promise.all([fetch("timeline.json").then((r) => r.json()).catch(() => null), rpc("nb_moments", {}).catch(() => [])]);
+    const [list, own] = await Promise.all([fetch("timeline.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => null), rpc("nb_moments", {}).catch(() => [])]);
     if (!list) { box.textContent = "The years could not be opened. Check your connection and reload."; return; }
     const known = new Set(list.map((e) => e.url));          // site/timeline.json, and then the biggest news of your own papers
     timeline = [...list, ...own.filter((e) => !known.has(e.url)).map((e) => ({ kind: "From your paper", ...e }))];
