@@ -8,7 +8,7 @@ from unittest import mock
 
 from pypdf import PdfReader
 
-from aoc import db, notebook
+from aoc import db, notebook, runner
 from aoc.config import load_config
 from aoc.delivery import reports
 from aoc.delivery.mailer import SendResult
@@ -121,6 +121,28 @@ class NotebookTests(unittest.TestCase):
             self.assertEqual(reports.send_due_reports(self.conn, CFG, self.root, today, send), [])
         self.assertEqual(len(sent), 1)
         self.assertIn("your week in reading", sent[0]["Subject"])
+        self.assertEqual(list(sent[0].iter_attachments()), [])
+        full = data(read=["00"])
+        full["marks"].append({"day": "2026-12-21", "item": "s_0q", "status": None, "note": "=1+1, \u09ac\u09be\u0982\u09b2\u09be"})
+        with mock.patch.object(notebook.Notebook, "call", return_value=full):
+            reports.send_due_reports(self.conn, CFG, self.root, date(2027, 1, 1), send)
+        (backup,) = sent[-1].iter_attachments()              # the month's answers, so there is a copy outside the notebook
+        self.assertEqual(backup.get_filename(), "My answers, December 2026.csv")
+        self.assertIn("'=1+1, \u09ac\u09be\u0982\u09b2\u09be", backup.get_payload(decode=True).decode("utf-8-sig"))
+
+    def test_numbers_go_on_when_the_history_was_lost(self):
+        papers = [{"day": f"2026-12-{d}", "serial": f"No. {d}", "title": "T", "kept": True} for d in range(10, 31)]
+        now = datetime(2026, 12, 30, 1, tzinfo=timezone.utc)
+        rep = runner.RunReport()
+        with mock.patch.object(notebook.Notebook, "call", return_value=papers):
+            runner._restore_numbers(self.conn, self.root, "2026-12-30", rep)
+            runner._restore_numbers(self.conn, self.root, "2026-12-30", rep)
+        self.assertEqual(len(rep.lines), 1)
+        with mock.patch.object(pipeline, "select_stories", lambda *a: fixtures.sample_selection(now)):
+            built = pipeline.build_edition(self.conn, load_config(self.root), self.root, kind="real", now=now)
+        self.assertTrue(built.path.name.startswith("No. 21, 30 December 2026"), built.path.name)
+        with mock.patch.object(notebook.Notebook, "call", side_effect=notebook.NotebookError("HTTP 503")):
+            runner._restore_numbers(self.conn, self.root, "2026-12-30", rep)            # never stops the paper
 
 
 if __name__ == "__main__":

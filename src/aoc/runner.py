@@ -95,7 +95,34 @@ def _send(conn, cfg, key: str, headlines: list[str], report: RunReport, **kw) ->
     return NEEDS_HUMAN if out.permanent else TEMPORARY
 
 
-def _publish(conn, root: Path, key: str, report: RunReport) -> None:
+def _restore_numbers(conn, root: Path, today: str, report: RunReport) -> None:
+    """The history lives in a GitHub cache, which can be lost. The notebook knows every earlier paper, so the
+    numbers go on from there instead of starting again at No. 1."""
+    nb = Notebook.load(root)
+    if not nb.ready:
+        return
+    try:
+        days = [p["day"] for p in nb.call("nb_papers") if p["serial"] and p["day"] < today]
+    except (NotebookError, KeyError, TypeError) as exc:
+        report.say(f"earlier papers not checked ({exc})", logging.WARNING)
+        return
+    with conn:
+        n = conn.executemany("INSERT OR IGNORE INTO editions(edition_date, status, kind) VALUES (?, 'sent', 'real')",
+                             [(d,) for d in days]).rowcount
+    if n > 0:
+        report.say(f"{n} earlier paper(s) added back to the history")
+
+
+def _news(conn, cfg: dict[str, Any], summary: CollectSummary) -> dict[str, Any]:
+    """How the news sources are doing, for the health checker."""
+    tried = [r for r in summary.results if r.status != "no_feed"]
+    limit = int(cfg["health"]["source_failure_alert_after"])
+    failing = [r["name"] for r in conn.execute("SELECT name FROM sources WHERE enabled = 1 AND consecutive_failures >= ? ORDER BY name", (limit,))]
+    return {"id": "sources", "kind": "sources", "title": "News sources", "tried": len(tried),
+            "ok": sum(r.status != "error" for r in tried), "failing": failing}
+
+
+def _publish(conn, root: Path, key: str, report: RunReport, news: dict[str, Any]) -> None:
     """Put the edition in the reading notebook, if there is one."""
     nb = Notebook.load(root)
     if not nb.ready:
@@ -105,7 +132,7 @@ def _publish(conn, root: Path, key: str, report: RunReport) -> None:
     if not items:
         return
     try:
-        nb.call("nb_publish", d=key, items=items)
+        nb.call("nb_publish", d=key, items=[*items, news])
         report.say(f"notebook: {len(items)} items added for {key}")
     except NotebookError as exc:
         report.say(f"notebook not updated ({exc}); the paper itself is not affected", logging.WARNING)
@@ -124,6 +151,7 @@ def run_daily(conn: sqlite3.Connection, cfg: dict[str, Any], root: Path, now: da
         report.exit_code = TEMPORARY
         return report
 
+    _restore_numbers(conn, root, now.astimezone(get_tz(cfg)).date().isoformat(), report)
     try:
         built = build_edition(conn, cfg, root, kind="real", now=now)
     except BuildError as exc:
@@ -134,7 +162,7 @@ def run_daily(conn: sqlite3.Connection, cfg: dict[str, Any], root: Path, now: da
     for note in built.notes:
         report.say("  " + note)
 
-    _publish(conn, root, built.key, report)
+    _publish(conn, root, built.key, report, _news(conn, cfg, summary))
     code = _send(conn, cfg, built.key, built.headlines, report, **deliver_kw) if send else OK
     if not send:
         report.say("not emailed (--no-send)")

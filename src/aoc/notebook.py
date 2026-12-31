@@ -7,7 +7,9 @@ repository can be downloaded by others."""
 from __future__ import annotations
 
 import calendar
+import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -172,6 +174,19 @@ def make_report(name: str, first: date, last: date, data: dict[str, Any]) -> Rep
     r.active_days = len(active)
     r.topics = [(t, read[t], n) for t, n in printed.most_common()]
     return r
+
+
+def backup_csv(data: dict[str, Any]) -> str:
+    """Everything you marked and wrote, as a table that any spreadsheet opens. The only copy outside the notebook."""
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["Day", "Kind", "Title", "Mark", "Your answer", "Link"])
+    items = {(e["day"], i["id"]): i for e in data.get("editions") or [] for i in e["items"]}
+    for m in sorted(data.get("marks") or [], key=lambda m: (m["day"], m["item"])):
+        it = items.get((m["day"], m["item"])) or {}
+        row = [m["day"], it.get("kind", ""), it.get("title", ""), m.get("status") or "", m.get("note") or "", it.get("url", "")]
+        w.writerow(["'" + c if c[:1] in "=+-@" and c else c for c in row])      # never run as a formula
+    return out.getvalue()
 
 
 def due_reports(conn: sqlite3.Connection, today: date) -> list[tuple[str, str, date, date]]:
