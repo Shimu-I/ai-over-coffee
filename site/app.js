@@ -51,6 +51,7 @@ function change(d, item, patch) {
   dashboard();
 }
 async function flush(leaving = false) {
+  if (!key) return say("Saved on this device");             // a visitor: nothing is sent
   if (sending && !leaving) { clearTimeout(timer); timer = setTimeout(flush, 300); return; }
   sending = true;
   try {
@@ -392,8 +393,7 @@ async function start() {
     if (!day) cover(pickPhotos(new Date().toISOString().slice(0, 10))[0]);
   }
   const [want, given] = location.hash.slice(1).split(".");
-  if (given) { key = given; store.set(KEY, key); }
-  if (!key) return message("This notebook is private.", "Open it once from the button in your morning email. After that, links in the PDF work on this device too.");
+  if (given) { key = given; store.set(KEY, key); history.replaceState(null, "", `#${want}`); }
   try {
     cfg = cfg || await (await fetch("config.json")).json();
     if (!cfg.api) return message("The notebook is not switched on yet.");
@@ -405,9 +405,10 @@ async function start() {
     for (const [id, m] of Object.entries(pending)) unsent(id, m);
     await openDay(want);
     loadCup();
-    if (Object.keys(pending).length) flush();
+    $("guest").hidden = !!key;
+    if (key && Object.keys(pending).length) flush();
   } catch (e) {
-    if (e.body?.code === "28000") { store.set(KEY, ""); key = ""; return message("That link's key does not work any more.", "Open the button in your latest morning email."); }
+    if (e.body?.code === "28000" && key) { store.set(KEY, ""); key = ""; return start(); }      // an old key: carry on as a visitor
     message("The notebook could not be reached.", "Check your connection and reload. If it keeps happening, the storage may be paused.");
   }
 }

@@ -1,6 +1,7 @@
 -- The reading notebook: what was in each edition, what you marked, and what you wrote.
--- Nothing here is readable without your private key. The tables sit in a schema the web API does not
--- expose, and the only way in is through the ten functions below, which check the key first.
+-- Anyone can read the papers and the health check. Your marks and answers can be read or changed only with your
+-- private key, and so can everything that writes. The tables sit in a schema the web API does not expose, and the
+-- only way in is through the ten functions below.
 
 create schema if not exists notebook;
 revoke all on schema notebook from public;
@@ -46,6 +47,17 @@ begin
   end if;
 end $$;
 
+-- No key: a visitor, who only reads. The right key: the owner. A wrong key is refused.
+create or replace function notebook.is_owner(k text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(k, '') = '' then
+    return false;
+  end if;
+  perform notebook.check_key(k);
+  return true;
+end $$;
+
 -- The daily run stores the edition.
 create or replace function public.nb_publish(k text, d date, items jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -61,14 +73,15 @@ end $$;
 -- Editions and marks between two days (at most about a year).
 create or replace function public.nb_range(k text, d1 date, d2 date) returns jsonb
 language plpgsql security definer set search_path = '' as $$
+declare
+  mine boolean := notebook.is_owner(k);
 begin
-  perform notebook.check_key(k);
   return jsonb_build_object(
     'editions', coalesce((select jsonb_agg(jsonb_build_object('day', e.day, 'items', e.items) order by e.day)
                           from notebook.editions e where e.day between d1 and least(d2, d1 + 370)), '[]'::jsonb),
     'marks', coalesce((select jsonb_agg(jsonb_build_object('day', m.day, 'item', m.item, 'status', m.status,
                                                            'note', m.note, 'updated_at', m.updated_at))
-                       from notebook.marks m where m.day between d1 and least(d2, d1 + 370)), '[]'::jsonb));
+                       from notebook.marks m where mine and m.day between d1 and least(d2, d1 + 370)), '[]'::jsonb));
 end $$;
 
 -- One mark or one answer.
@@ -90,15 +103,16 @@ end $$;
 create or replace function public.nb_days(k text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform notebook.check_key(k);
+  perform notebook.is_owner(k);
   return coalesce((select jsonb_agg(e.day order by e.day desc) from notebook.editions e), '[]'::jsonb);
 end $$;
 
 -- One row of counts for each day of the last year, for the dashboard. It only reads.
 create or replace function public.nb_stats(k text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
+declare
+  mine boolean := notebook.is_owner(k);
 begin
-  perform notebook.check_key(k);
   return coalesce((select jsonb_agg(to_jsonb(x) order by x.day) from (
     select e.day,
            count(*) filter (where i.v->>'kind' = 'story') as stories,
@@ -110,7 +124,7 @@ begin
            count(*) filter (where i.v->>'kind' = 'todo' and m.status = 'done') as done
     from notebook.editions e
     cross join lateral jsonb_array_elements(e.items) as i(v)
-    left join notebook.marks m on m.day = e.day and m.item = i.v->>'id'
+    left join notebook.marks m on mine and m.day = e.day and m.item = i.v->>'id'
     where e.day > current_date - 366
     group by e.day) x), '[]'::jsonb);
 end $$;
@@ -131,7 +145,7 @@ end $$;
 create or replace function public.nb_health(k text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform notebook.check_key(k);
+  perform notebook.is_owner(k);
   return coalesce((select jsonb_agg(jsonb_build_object('at', h.at, 'report', h.report) order by h.at desc)
                    from notebook.health h where h.at > now() - interval '15 days'), '[]'::jsonb);
 end $$;
@@ -158,7 +172,7 @@ end $$;
 create or replace function public.nb_papers(k text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform notebook.check_key(k);
+  perform notebook.is_owner(k);
   return coalesce((select jsonb_agg(jsonb_build_object('day', e.day,
       'serial', (select i.v->>'title' from jsonb_array_elements(e.items) as i(v) where i.v->>'kind' = 'serial' limit 1),
       'title', (select i.v->>'title' from jsonb_array_elements(e.items) as i(v) where i.v->>'where' = 'front' limit 1),
@@ -170,7 +184,7 @@ end $$;
 create or replace function public.nb_paper(k text, d date) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform notebook.check_key(k);
+  perform notebook.is_owner(k);
   return (select jsonb_build_object('name', p.name, 'pdf', translate(encode(p.pdf, 'base64'), E'\n', ''))
           from notebook.papers p where p.day = d);
 end $$;

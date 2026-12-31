@@ -114,6 +114,8 @@ section.mine{background:var(--espresso)}
 .cell.on{border-color:var(--crema)}
 .cell.today{outline:2px solid #fff;outline-offset:2px}
 
+#guest{max-width:560px;margin:16px 0 0;color:#e9dcd2;font:15px/1.45 var(--sans)}
+
 /* the papers */
 #pdf{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
 #pdf[hidden]{display:none}

@@ -1,5 +1,5 @@
-# Publishes the reading notebook (site/) with GitHub Pages. The page itself holds no news, answers or keys:
-# it is an empty shell that opens your notebook only with the private key from your morning email.
+# Publishes the reading notebook (site/) with GitHub Pages. Anyone can read the papers there. Your own
+# marks and answers open only with the private key from your morning email, which is never part of the page.
 # Runs only when the repository variable NOTEBOOK is "on" and Pages is set to "GitHub Actions".
 name: Notebook page
 
