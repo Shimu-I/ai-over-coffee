@@ -110,7 +110,7 @@ begin
   return coalesce((select jsonb_agg(e.day order by e.day desc) from notebook.editions e), '[]'::jsonb);
 end $$;
 
--- One row of counts for each day of the last year, for the dashboard. It only reads.
+-- One row of counts for each day since the first paper, for the dashboard. It only reads.
 create or replace function public.nb_stats(k text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -128,7 +128,6 @@ begin
     from notebook.editions e
     cross join lateral jsonb_array_elements(e.items) as i(v)
     left join notebook.marks m on mine and m.day = e.day and m.item = i.v->>'id'
-    where e.day > current_date - 366
     group by e.day) x), '[]'::jsonb);
 end $$;
 
