@@ -151,14 +151,14 @@ section.mine{background:var(--espresso)}
 .years .grid{display:block}
 #years{display:grid;grid-template-columns:132px minmax(0,1fr);gap:0 40px;align-items:start;margin-top:36px;scroll-margin-top:84px}
 .column{position:sticky;top:78px;display:grid;max-height:calc(100vh - 88px);overflow-y:auto;scrollbar-width:none}
-.column button{position:relative;display:flex;align-items:center;min-height:40px;padding:0 0 0 40px;border:0;border-radius:0;background:none;text-align:left;font:18px/1 var(--serif);color:var(--muted)}
+.column button{position:relative;display:flex;align-items:center;min-height:clamp(26px,calc((100vh - 92px)/var(--n)),40px);padding:0 0 0 40px;border:0;border-radius:0;background:none;text-align:left;font:18px/1 var(--serif);color:var(--muted)}
 .column button::before{content:"";position:absolute;left:13px;top:0;bottom:0;width:2px;background:#d8c8b7}
 .column button:first-child::before{top:50%}.column button:last-child::before{bottom:50%}
 .column button::after{content:"";position:absolute;left:7px;top:50%;box-sizing:border-box;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:#fff;border:2px solid #b9a18c;transition:transform .15s,background .15s}
 .column button:hover{color:var(--ink)}
 .column button:hover::after{background:var(--crema);border-color:var(--crema)}
 .column button:focus-visible{outline-offset:-3px;border-radius:10px}
-.column button[aria-current=true]{color:var(--ink);font-size:28px;font-weight:bold;letter-spacing:-.01em}
+.column button[aria-current=true]{color:var(--ink);font-size:26px;font-weight:bold;letter-spacing:-.01em}
 .column button[aria-current=true]::after{background:var(--crema);border-color:var(--espresso);border-width:3px;transform:scale(1.75)}
 #year .named{display:flex;align-items:baseline;gap:18px;margin:0 0 20px;font:17px var(--sans);color:var(--muted)}
 .named b{font:bold clamp(56px,9vw,104px)/.85 var(--serif);letter-spacing:-.03em;color:var(--espresso)}

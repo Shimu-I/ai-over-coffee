@@ -18,7 +18,7 @@ class YearsTests(unittest.TestCase):
             self.assertTrue(e["why"].endswith((".", "?")) and len(e["why"]) < 120, e)
         self.assertEqual([e["when"] for e in items], sorted(e["when"] for e in items))
         years = {e["when"][:4] for e in items}
-        self.assertEqual(years & {str(y) for y in range(2010, 2027)}, {str(y) for y in range(2010, 2027)})
+        self.assertEqual(years & {str(y) for y in range(2000, 2027)}, {str(y) for y in range(2000, 2027)})
         self.assertEqual(len({(e["url"], e["title"]) for e in items}), len(items))
 
     def test_new_models_and_widely_told_news_are_added_by_themselves(self):

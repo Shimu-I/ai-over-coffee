@@ -226,12 +226,12 @@ async function years() {
     const known = new Set(list.map((e) => e.url));          // site/timeline.json, and then the biggest news of your own papers
     timeline = [...list, ...own.filter((e) => !known.has(e.url)).map((e) => ({ kind: "From your paper", ...e }))];
   }
-  const all = [...new Set(timeline.map((e) => e.when.slice(0, 4)))].sort();
-  if (!all.includes(picked)) picked = all.at(-1);
+  const all = [...new Set(timeline.map((e) => e.when.slice(0, 4)))].sort().reverse();          // the latest at the top
+  if (!all.includes(picked)) picked = all[0];
   const list = el("div", { id: "year" });
   const open = () => {
     for (const b of menu.children) b.setAttribute("aria-current", b.textContent === picked);
-    const mine = timeline.filter((e) => e.when.startsWith(picked));
+    const mine = timeline.filter((e) => e.when.startsWith(picked)).sort((a, b) => b.when.localeCompare(a.when));
     list.replaceChildren(el("p", { className: "named" }, el("b", { textContent: picked }), `${mine.length} to read`), el("div", { className: "cards" }, ...mine.map((e) => {
       const [, m, d] = e.when.split("-");
       const when = m ? new Date(`${picked}-${m}-${d || 15}T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", ...(d ? { day: "numeric" } : {}), timeZone: "UTC" }) : "";
@@ -250,6 +250,7 @@ async function years() {
     };
     return b;
   }));
+  menu.style.setProperty("--n", all.length);
   menu.setAttribute("role", "group");
   menu.setAttribute("aria-label", "Years");
   open();
