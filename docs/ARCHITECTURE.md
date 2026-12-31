@@ -176,7 +176,7 @@ Exit codes: `0` done, `1` temporary trouble, `3` needs a person.
 | Workflow | Runs on | Does |
 |---|---|---|
 | `ci.yml` | Every push and pull request | Lint, tests on Python 3.12, 3.13 and 3.14, and a sample edition that must have five pages |
-| `daily.yml` | Three times a day, or by hand | Builds and sends the paper once |
+| `daily.yml` | Six times a day, or by hand | Builds and sends the paper once, and emails the error if it fails |
 | `pages.yml` | Changes to `site/` or the photos | Publishes the notebook page |
 | `release.yml` | A version tag | Runs all checks and publishes a release |
 

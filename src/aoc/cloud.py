@@ -12,7 +12,7 @@ import os
 import re
 import tempfile
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time as dtime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +49,24 @@ def find_repo(cfg: dict[str, Any], root: Path, runner: Runner = default_runner) 
     return m.group(1) if m else None
 
 
-def sync(cfg: dict[str, Any], root: Path, runner: Runner = default_runner) -> SyncResult:
+def rescue(cfg: dict[str, Any], repo: str, have_today: bool, runner: Runner, now: datetime) -> str:
+    """GitHub sometimes skips a scheduled start without a word. If today's paper is overdue and no run was even
+    started today, start one. A run that started and failed emails its own error, so it is left alone."""
+    local = now.astimezone(get_tz(cfg))
+    h, m = (int(x) for x in str(cfg["cloud"]["start_missed_after"]).split(":"))
+    if have_today or local.time() < dtime(h, m):
+        return ""
+    midnight = datetime.combine(local.date(), dtime(0, 0), tzinfo=local.tzinfo).astimezone(timezone.utc)
+    rc, out, _ = runner(["gh", "api", f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?per_page=1&created=>={midnight:%Y-%m-%dT%H:%M:%SZ}",
+                         "--jq", ".total_count"])
+    if rc != 0 or out.strip() != "0":
+        return ""
+    rc, _, err = runner(["gh", "workflow", "run", WORKFLOW, "-R", repo])
+    return ("GitHub had not started today's paper, so it was started now" if rc == 0
+            else f"GitHub has not started today's paper, and starting it failed ({err.strip()[:120]})")
+
+
+def sync(cfg: dict[str, Any], root: Path, runner: Runner = default_runner, now: datetime | None = None) -> SyncResult:
     """Download every edition that is not in the folder yet."""
     repo = find_repo(cfg, root, runner)
     if not repo:
@@ -80,10 +97,13 @@ def sync(cfg: dict[str, Any], root: Path, runner: Runner = default_runner) -> Sy
                 continue
             os.replace(pdf, final)            # only complete, checked files ever appear in the folder
             res.saved.append(final)
+    now = now or datetime.now(timezone.utc)
+    late = rescue(cfg, repo, now.astimezone(get_tz(cfg)).date().isoformat() in runs, runner, now)
     have = len(list(dest.glob("AI-Over-Coffee-*.pdf")))
     res.ok = not problems
     res.message = (f"{len(res.saved)} new edition(s) saved; {have} in {dest}"
-                   + (". Problems: " + " | ".join(problems) if problems else ""))
+                   + (". Problems: " + " | ".join(problems) if problems else "")
+                   + (f". {late}" if late else ""))
     return res
 
 

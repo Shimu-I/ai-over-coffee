@@ -25,7 +25,7 @@ class CloudTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.dest = Path(self.tmp.name) / "papers"
         self.cfg = load_config(ROOT)
-        self.cfg["cloud"] = {"repo": "me/paper", "folder": str(self.dest)}
+        self.cfg["cloud"] |= {"repo": "me/paper", "folder": str(self.dest)}
         self.listing = "edition-2026-12-29\t11\nedition-2026-12-30\t12\nedition-2026-12-30\t15\nedition-../../x\t9\n"
         self.pages, self.downloads, self.state = 5, [], "active"
 
@@ -40,6 +40,26 @@ class CloudTests(unittest.TestCase):
             five_pages(Path(cmd[-1]) / f"AI-Over-Coffee-{day}.pdf", self.pages)
             return 0, "", ""
         return 1, "", "unexpected"
+
+    def late(self, hour, listing="", started="0"):
+        """Run the hourly download at this hour (Dhaka) on 31 December; returns how many papers it started."""
+        calls = []
+
+        def runner(cmd):
+            calls.append(cmd)
+            if cmd[:3] == ["gh", "api", "--paginate"]:
+                return 0, listing, ""
+            if cmd[:2] == ["gh", "api"]:
+                return 0, started + "\n", ""
+            return self.runner(cmd) if cmd[1] != "workflow" else (0, "", "")
+        cloud.sync(self.cfg, ROOT, runner, datetime(2026, 12, 31, hour - 6, 40, tzinfo=timezone.utc))
+        return sum(c[:3] == ["gh", "workflow", "run"] for c in calls)
+
+    def test_a_paper_github_never_started_is_started_from_here(self):
+        self.assertEqual(self.late(7), 1)
+        self.assertEqual(self.late(6), 0, "not overdue yet")
+        self.assertEqual(self.late(9, started="1"), 0, "it did start: a failure emails its own error")
+        self.assertEqual(self.late(9, listing="edition-2026-12-31\t20\n"), 0, "already made")
 
     def names(self):
         return sorted(p.name for p in self.dest.iterdir())

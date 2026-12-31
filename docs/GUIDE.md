@@ -138,9 +138,10 @@ Commit and push, and the next paper uses the change.
 
 | Problem | What to do |
 |---|---|
-| No paper this morning | Check spam. GitHub can start late, and the last try is at about 15:17 in Dhaka. Then look at **Actions > Daily edition** on GitHub |
+| An email says "today's paper was not sent" | It holds the error and a link to the run. Later tries follow by themselves until about 15:17 in Dhaka |
+| No paper and no error email | Check spam. GitHub can start late or skip a start. A computer with the hourly download set up starts a missed paper itself. You can also use **Actions > Daily edition > Run workflow** |
 | The papers have stopped | GitHub pauses schedules after 60 days without changes to the repository. Open **Actions > Daily edition** and enable it again |
-| The run fails at sending | The Gmail App Password may have been removed. Make a new one and update the secret `AOC_SMTP_PASSWORD` |
+| The run fails at sending | The Gmail App Password may have been removed. The error email cannot be sent then either, so look for GitHub's own email about a failed run. Make a new one and update the secret `AOC_SMTP_PASSWORD` |
 | "This notebook is private" | Open it once from the button in the email. That device then remembers it |
 | The notebook cannot be reached | Check your connection, then check that the Supabase project is not paused |
 | You need today's paper again | **Actions > Daily edition > Run workflow**, and tick the box to build again |

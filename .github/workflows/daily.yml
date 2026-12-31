@@ -22,6 +22,10 @@ on:
         description: Build again even if today's edition exists
         type: boolean
         default: false
+      test_alert:
+        description: Only test the error email (makes no paper)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,11 +40,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v7          # first, so the error email can be sent whatever fails after it
       - name: Is today's edition already there?
         id: today
         env:
           GH_TOKEN: ${{ github.token }}
-          FORCE: ${{ inputs.force }}
+          FORCE: ${{ inputs.force || inputs.test_alert }}
         run: |
           day=$(TZ=Asia/Dhaka date +%F)
           count=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=edition-$day" --jq .total_count)
@@ -48,8 +53,6 @@ jobs:
           echo "day=$day" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "Edition $day: build=$build" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@v7
-        if: steps.today.outputs.build == 'true'
       - uses: actions/setup-python@v7
         if: steps.today.outputs.build == 'true'
         with:
@@ -69,15 +72,18 @@ jobs:
           restore-keys: aoc-db-
       - name: Brew
         if: steps.today.outputs.build == 'true'
+        shell: bash          # with pipefail, so a failure is not hidden by tee
         env:
+          TEST_ALERT: ${{ inputs.test_alert }}
           AOC_SMTP_USER: ${{ secrets.AOC_SMTP_USER }}
           AOC_SMTP_PASSWORD: ${{ secrets.AOC_SMTP_PASSWORD }}
           AOC_MAIL_TO: ${{ secrets.AOC_MAIL_TO || secrets.AOC_SMTP_USER }}
           AOC_NOTES_KEY: ${{ secrets.AOC_NOTES_KEY }}     # optional: the reading notebook
         run: |
-          if [ -n "$AOC_SMTP_PASSWORD" ]; then scripts/aoc daily; else scripts/aoc daily --no-send; fi
-      - name: Keep the PDF
-        if: ${{ !cancelled() && steps.today.outputs.build == 'true' }}
+          if [ "$TEST_ALERT" = "true" ]; then echo "ERROR: a made-up error, to test this email" | tee brew.log; exit 1; fi
+          if [ -n "$AOC_SMTP_PASSWORD" ]; then scripts/aoc daily 2>&1 | tee brew.log; else scripts/aoc daily --no-send 2>&1 | tee brew.log; fi
+      - name: Keep the PDF          # only when it was sent: this is what tells later tries there is nothing left to do
+        if: ${{ success() && steps.today.outputs.build == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: edition-${{ steps.today.outputs.day }}
@@ -90,3 +96,39 @@ jobs:
         with:
           path: data/aoc.db
           key: aoc-db-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Was the error emailed already today?
+        id: alert
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAST: ${{ github.event.schedule == '17 9 * * *' }}
+          TEST_ALERT: ${{ inputs.test_alert }}
+        run: |
+          day=$(TZ=Asia/Dhaka date +%F)
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=alert-$day" --jq .total_count) || count=0
+          if [ "$count" -eq 0 ] || [ "$LAST" = "true" ] || [ "$TEST_ALERT" = "true" ]; then send=true; else send=false; fi
+          flags=""
+          if [ "$LAST" = "true" ]; then flags="--last"; fi
+          if [ "$TEST_ALERT" = "true" ]; then flags="--test"; fi
+          { echo "day=$day"; echo "send=$send"; echo "flags=$flags"; } >> "$GITHUB_OUTPUT"
+      - name: Email the error
+        if: ${{ failure() && steps.alert.outputs.send == 'true' }}
+        env:
+          AOC_SMTP_USER: ${{ secrets.AOC_SMTP_USER }}
+          AOC_SMTP_PASSWORD: ${{ secrets.AOC_SMTP_PASSWORD }}
+          AOC_MAIL_TO: ${{ secrets.AOC_MAIL_TO || secrets.AOC_SMTP_USER }}
+          AOC_NOTES_KEY: ${{ secrets.AOC_NOTES_KEY }}     # only so it can be blanked out if it ever got into the log
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FLAGS: ${{ steps.alert.outputs.flags }}
+        run: |
+          python3 scripts/alert.py brew.log $FLAGS
+          echo sent > alert.txt
+      - name: Remember that it was emailed
+        if: ${{ failure() && steps.alert.outputs.send == 'true' && !inputs.test_alert }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: alert-${{ steps.alert.outputs.day }}
+          path: alert.txt
+          retention-days: 2
+          overwrite: true
+          if-no-files-found: ignore

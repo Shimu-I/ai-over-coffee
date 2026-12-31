@@ -54,6 +54,7 @@ DEFAULTS: dict[str, Any] = {
     "cloud": {
         "repo": None,                                 # owner/name; None = read it from the git remote
         "folder": "~/Documents/AI Over Coffee",       # where `aoc sync` keeps the PDFs
+        "start_missed_after": "07:30",                # `aoc sync` starts today's paper if GitHub has not by then
     },
     "email": {
         "subject_prefix": "AI Over Coffee",
