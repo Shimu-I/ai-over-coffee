@@ -10,7 +10,7 @@ GitHub deletes each PDF after 90 days, and the notebook could only go back 60 pa
 ## Decision
 - A paper's file is named `No. 3, 1 January 2027, Main headline.pdf`. Characters a system refuses are left out, and long
   headlines are cut at a word. Files with the old name are still recognised.
-- Each PDF is stored in Supabase, readable only with the private key. The daily run adds it, and the health check adds any
+- Each PDF is stored in Supabase. The daily run adds it, and the health check adds any
   that were missed.
 - The notebook has three parts: Today, My progress and Past papers.
 

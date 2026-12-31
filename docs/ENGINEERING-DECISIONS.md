@@ -72,8 +72,8 @@ This is the overview. The dated record of each decision is in [decisions/](decis
 - **Other options:** sign-in with email or Google.
 - **Why:** one tap from the email opens the notebook. The key is long and random, only its fingerprint is stored, and it is
   never in the PDF, because PDFs of a public repository can be downloaded by others.
-- **Cost:** forwarding the email shares the notebook.
-  Record: [0021](decisions/0021-reading-notebook-and-reports.md).
+- **Cost:** forwarding the email shares your answers. The papers themselves need no key.
+  Record: [0021](decisions/0021-reading-notebook-and-reports.md), [0026](decisions/0026-open-reading.md).
 
 ### 9. Links instead of QR codes
 

@@ -29,7 +29,7 @@ The stories in these pictures are made up.
 
 AI Over Coffee reads 46 public sources from around the world every morning, picks the AI news and research
 that matter, and emails them as a designed five-page PDF. It runs on free services with nobody watching over it
-and no computer left on. An optional private notebook saves your answers and what you read, and reports back
+and no computer left on. An optional web notebook saves your answers and what you read, and reports back
 each week and month.
 
 ## Tech stack
@@ -66,6 +66,7 @@ The last page asks you to think about what you read, and the notebook shows whet
 - **No repeats**: one event is one story, and a printed story never comes back.
 - **Questions you can answer**: type and tick in the PDF itself, or in the notebook, which saves as you type.
 - **A cup that fills as you read**: in the notebook, each story you read drops a bean into a 3D cup.
+- **Open to everyone**: anyone can read the notebook without an account. Your own answers and marks stay behind your key.
 - **Every past paper**: open any earlier day from the notebook, with its answers and its PDF. Each file is named with the
   paper's number, date and main headline.
 - **A reading dashboard**: days active, days in a row, totals and a calendar, updated as you use the notebook.

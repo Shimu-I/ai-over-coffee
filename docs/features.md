@@ -34,7 +34,7 @@ A quiet news day says so instead of padding. Tap any story, paper or study item 
 
 ## Reading notebook and reports (optional)
 Switched on with the steps in [REPRODUCTION.md](REPRODUCTION.md), part 4.
-- A private page for each edition, with your photos and a 3D cup that fills as you read: one bean per story, and latte art
+- A page for each edition that anyone can read, with your photos and a 3D cup that fills as you read: one bean per story, and latte art
   when all are read. It is skipped on devices that cannot show it or ask for less motion.
 - On that page, mark stories read or postponed, answer the questions, tick the to-dos. It saves as you type,
   keeps unsent changes on the device when there is no connection, and lists what you postponed in the last 30 days.

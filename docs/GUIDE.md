@@ -86,10 +86,11 @@ They come to the same address as the paper: one after each week (Monday to Sunda
 
 A story you open straight from the PDF or the email is not counted. Tap **Read** in the notebook for those.
 
-### Keep it private
+### Share it, and keep your answers yours
 
-The button in the email holds the key to your notebook. Anyone you forward that email to could read and change your
-notes. To share the paper, send only the PDF: the key is not in it.
+Anyone can read every paper at the notebook's address, without a key or an account. What a visitor marks or writes stays on
+their own device. Your saved answers open only with your key, which is inside the button in your email. So share the page's
+address or the PDF, but do not forward the email.
 
 ## How it works
 
@@ -130,7 +131,7 @@ can feel general.
 |---|---|
 | Code, settings and photos | The GitHub repository, which is public |
 | Each day's PDF | Your email, and GitHub for 90 days (signed-in GitHub users can download it there) |
-| Every PDF, to open on any day | Your Supabase project, behind your private key. The notebook's **Past papers** opens them |
+| Every PDF, to open on any day | Your Supabase project. Anyone can read them there. The notebook's **Past papers** opens them |
 | Copies on your computer | `Documents/AI Over Coffee`, if you switched that on. Named with number, date and headline |
 | Marks and answers | A private Supabase database, opened only with your key |
 | Passwords and the notebook key | GitHub's encrypted secrets |
@@ -156,6 +157,6 @@ Commit and push, and the next paper uses the change.
 | The notebook says "No recent check" | The health check has not run for 13 hours or more. The key may have expired. [Make a new one](MORNING-KEY.md) |
 | The papers have stopped | GitHub pauses schedules after 60 days without changes to the repository. The health check switches the job on again. To do it yourself, open **Actions > Daily edition** and enable it again |
 | The run fails at sending | The Gmail App Password may have been removed. The error email cannot be sent then either, so look for GitHub's own email about a failed run. Make a new one and update the secret `AOC_SMTP_PASSWORD` |
-| "This notebook is private" | Open it once from the button in the email. That device then remembers it |
+| My answers are missing on a new device | Open the notebook once from the button in the email. That device then remembers you |
 | The notebook cannot be reached | Check your connection, then check that the Supabase project is not paused |
 | You need today's paper again | **Actions > Daily edition > Run workflow**, and tick the box to build again |

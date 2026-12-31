@@ -6,7 +6,7 @@ How AI Over Coffee is built. For using it, read the [guide](GUIDE.md). For why i
 ## The system at a glance
 
 A Python program runs once each morning on GitHub's servers. It turns public news feeds into a PDF, emails it, and
-hands the day's stories to a small private web page. No server runs in between.
+hands the day's stories to a small web page. No server runs in between.
 
 ```mermaid
 flowchart TD
