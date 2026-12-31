@@ -52,9 +52,14 @@ You can type and tick in both, but only the notebook counts towards your reports
 
 If the connection drops while the notebook is open, your changes stay on that device and are sent later.
 
+### Read an earlier paper
+
+Press **Past papers**. Every paper is there by month, with its number, date and main headline. **Open this day** shows that
+day's stories and your answers. **PDF** opens the paper itself. **Older** and **Newer** at the top move one paper at a time.
+
 ### Your dashboard
 
-At the bottom of the notebook, **Your dashboard** shows how many days you were active, your longest run of days, your
+Press **My progress**. **Your dashboard** shows how many days you were active, your longest run of days, your
 totals, and a calendar with one cup for each day's paper. You cannot edit it. It counts what you do on the page, straight away.
 
 ### Is the paper healthy?
@@ -125,7 +130,8 @@ can feel general.
 |---|---|
 | Code, settings and photos | The GitHub repository, which is public |
 | Each day's PDF | Your email, and GitHub for 90 days (signed-in GitHub users can download it there) |
-| Copies on your computer | `Documents/AI Over Coffee`, if you switched that on |
+| Every PDF, to open on any day | Your Supabase project, behind your private key. The notebook's **Past papers** opens them |
+| Copies on your computer | `Documents/AI Over Coffee`, if you switched that on. Named with number, date and headline |
 | Marks and answers | A private Supabase database, opened only with your key |
 | Passwords and the notebook key | GitHub's encrypted secrets |
 

@@ -15,6 +15,7 @@ flowchart TD
     P[Python program] <--> DB[(SQLite history)]
   end
   P -->|PDF| ART[GitHub artifact, 90 days]
+  ART -->|kept for good| SB
   P -->|SMTP| MAIL[Your inbox]
   P -->|stories, questions, to-dos| SB[(Supabase)]
   ART -->|aoc sync| PC[Your computer, optional]

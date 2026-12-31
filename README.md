@@ -66,6 +66,8 @@ The last page asks you to think about what you read, and the notebook shows whet
 - **No repeats**: one event is one story, and a printed story never comes back.
 - **Questions you can answer**: type and tick in the PDF itself, or in the notebook, which saves as you type.
 - **A cup that fills as you read**: in the notebook, each story you read drops a bean into a 3D cup.
+- **Every past paper**: open any earlier day from the notebook, with its answers and its PDF. Each file is named with the
+  paper's number, date and main headline.
 - **A reading dashboard**: days active, days in a row, totals and a calendar, updated as you use the notebook.
 - **Reading reports**: read, postponed and missed stories, by subject, every week and month (needs the notebook).
 - **A health check**: five times a day it checks that the paper was sent and that everything around it works. The notebook
@@ -80,7 +82,7 @@ The last page asks you to think about what you read, and the notebook shows whet
 - Only English-language sources are read, and only what they publish openly.
 - The notebook counts what you open or mark there. It cannot see stories opened straight from the PDF or email.
 - Typing in the PDF needs an app that supports PDF forms, and you have to save the file.
-- GitHub can start the morning run late, keeps each PDF for 90 days, and pauses schedules after 60 days without
+- GitHub can start the morning run late, keeps each PDF for 90 days (the notebook keeps them for good), and pauses schedules after 60 days without
   repository activity. In a public repository, signed-in GitHub users can download the PDFs.
 
 ## Future work

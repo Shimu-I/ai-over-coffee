@@ -52,6 +52,7 @@ Everything here is numbered so the story reads in order.
 - [0022 A different front-page photo each day, and a subject line from the news](decisions/0022-photo-covers-and-subject-lines.md)
 - [0023 The notebook page: photos, a 3D cup, paper numbers and a dashboard](decisions/0023-notebook-page-design.md)
 - [0024 A health checker that watches the daily paper](decisions/0024-health-checker.md)
+- [0025 Every past paper stays readable, with a clear file name](decisions/0025-past-papers-and-file-names.md)
 
 ## Patches
 

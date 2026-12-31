@@ -41,6 +41,8 @@ Switched on with the steps in [REPRODUCTION.md](REPRODUCTION.md), part 4.
 - A report by email after each week and month: read, postponed and missed stories, by subject, and whether you are keeping up.
   `scripts/aoc report` shows the last 7 days; `--month` this month; `--send` emails it.
 
+- Every past paper, by month. **Open this day** brings back that day's stories and answers, and **PDF** opens the paper itself.
+- Three parts, one tap apart: **Today**, **My progress** and **Past papers**.
 - A read-only dashboard on that page: days active, days in a row, totals, and a calendar where each day's cup fills with the
   share of stories you read. It updates as you mark, type and tick.
 
@@ -55,7 +57,8 @@ Choose one:
 - **Missed starts**: if GitHub never starts the job, Supabase can start it at 06:00 (optional), and so does a computer
   with the hourly download set up.
 - **Cloud** (free, no computer needed): GitHub builds the paper each morning. `scripts/aoc schedule install --cloud`
-  makes this machine download new PDFs to `Documents/AI Over Coffee` whenever it is on and online.
+  makes this machine download new PDFs to `Documents/AI Over Coffee` whenever it is on and online. A file is named like
+  `No. 3, 1 January 2027, Main headline.pdf`.
 - **Local**: `scripts/aoc schedule install` switches on hourly collection, the 06:30 edition (Asia/Dhaka)
   and a health check at 08:00. Runs missed while the laptop was off happen as soon as it is back.
 - A missed morning edition is built and sent by the next hourly run, up to 14 hours late.
