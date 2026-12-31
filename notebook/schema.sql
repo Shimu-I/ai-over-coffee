@@ -1,7 +1,7 @@
 -- The reading notebook: what was in each edition, what you marked, and what you wrote.
 -- Anyone can read the papers and the health check. Your marks and answers can be read or changed only with your
 -- private key, and so can everything that writes. The tables sit in a schema the web API does not expose, and the
--- only way in is through the ten functions below.
+-- only way in is through the functions below.
 
 create schema if not exists notebook;
 revoke all on schema notebook from public;
@@ -13,6 +13,7 @@ create table if not exists notebook.editions (
   day date primary key,
   items jsonb not null
 );
+alter table notebook.editions add column if not exists serial text, add column if not exists title text;      -- for the list
 create table if not exists notebook.marks (
   day date not null references notebook.editions(day) on delete cascade,
   item text not null check (length(item) <= 40),
@@ -66,8 +67,10 @@ begin
   if jsonb_typeof(items) <> 'array' or length(items::text) > 200000 then
     raise exception 'bad items';
   end if;
-  insert into notebook.editions as e (day, items) values (d, nb_publish.items)
-  on conflict (day) do update set items = excluded.items;
+  insert into notebook.editions as e (day, items, serial, title) values (d, nb_publish.items,
+    (select i.v->>'title' from jsonb_array_elements(nb_publish.items) as i(v) where i.v->>'kind' = 'serial' limit 1),
+    (select i.v->>'title' from jsonb_array_elements(nb_publish.items) as i(v) where i.v->>'where' = 'front' limit 1))
+  on conflict (day) do update set items = excluded.items, serial = excluded.serial, title = excluded.title;
 end $$;
 
 -- Editions and marks between two days (at most about a year).
@@ -160,6 +163,9 @@ begin
   if length(nb_keep.pdf) > 4000000 or length(nb_keep.name) > 200 then
     raise exception 'too big';
   end if;
+  if pg_database_size(current_database()) > 450000000 then      -- of the free 500 MB: a full database would stop everything
+    raise exception 'storage is nearly full';
+  end if;
   file := decode(nb_keep.pdf, 'base64');
   if substring(file from 1 for 5) <> convert_to('%PDF-', 'UTF8') then
     raise exception 'not a pdf';
@@ -173,10 +179,8 @@ create or replace function public.nb_papers(k text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   perform notebook.is_owner(k);
-  return coalesce((select jsonb_agg(jsonb_build_object('day', e.day,
-      'serial', (select i.v->>'title' from jsonb_array_elements(e.items) as i(v) where i.v->>'kind' = 'serial' limit 1),
-      'title', (select i.v->>'title' from jsonb_array_elements(e.items) as i(v) where i.v->>'where' = 'front' limit 1),
-      'kept', p.day is not null) order by e.day desc)
+  return coalesce((select jsonb_agg(jsonb_build_object('day', e.day, 'serial', e.serial, 'title', e.title,
+                                                       'kept', p.day is not null) order by e.day desc)
     from notebook.editions e left join notebook.papers p on p.day = e.day), '[]'::jsonb);
 end $$;
 
@@ -189,12 +193,34 @@ begin
           from notebook.papers p where p.day = d);
 end $$;
 
+-- For the health checker: how full the storage is, and when the GitHub key ends (GitHub says so with every start).
+create or replace function public.nb_system(k text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  ends text;
+begin
+  perform notebook.check_key(k);
+  begin
+    execute $q$select h.value from net._http_response r, jsonb_each_text(r.headers) as h(key, value)
+      where lower(h.key) = 'github-authentication-token-expiration' order by r.created desc limit 1$q$ into ends;
+  exception when others then                     -- without the optional 6:00 start there is no such table
+    ends := null;
+  end;
+  return jsonb_build_object('bytes', pg_database_size(current_database()), 'key_ends', ends);
+end $$;
+
+-- Editions from before the list had its own columns.
+update notebook.editions e set
+  serial = (select i.v->>'title' from jsonb_array_elements(e.items) as i(v) where i.v->>'kind' = 'serial' limit 1),
+  title = (select i.v->>'title' from jsonb_array_elements(e.items) as i(v) where i.v->>'where' = 'front' limit 1)
+where serial is null and title is null;
+
 revoke all on all functions in schema notebook from public;
 revoke all on function public.nb_publish(text, date, jsonb), public.nb_range(text, date, date),
   public.nb_save(text, date, text, text, text), public.nb_days(text), public.nb_stats(text),
   public.nb_check(text, jsonb), public.nb_health(text),
-  public.nb_keep(text, date, text, text), public.nb_papers(text), public.nb_paper(text, date) from public;
+  public.nb_keep(text, date, text, text), public.nb_papers(text), public.nb_paper(text, date), public.nb_system(text) from public;
 grant execute on function public.nb_publish(text, date, jsonb), public.nb_range(text, date, date),
   public.nb_save(text, date, text, text, text), public.nb_days(text), public.nb_stats(text),
   public.nb_check(text, jsonb), public.nb_health(text),
-  public.nb_keep(text, date, text, text), public.nb_papers(text), public.nb_paper(text, date) to anon;
+  public.nb_keep(text, date, text, text), public.nb_papers(text), public.nb_paper(text, date), public.nb_system(text) to anon;

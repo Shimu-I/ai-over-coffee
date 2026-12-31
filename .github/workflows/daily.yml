@@ -96,6 +96,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           AOC_NOTES_KEY: ${{ secrets.AOC_NOTES_KEY }}
+          AOC_SMTP_USER: ${{ secrets.AOC_SMTP_USER }}             # to tell you when the notebook's storage is down
+          AOC_SMTP_PASSWORD: ${{ secrets.AOC_SMTP_PASSWORD }}
+          AOC_MAIL_TO: ${{ secrets.AOC_MAIL_TO || secrets.AOC_SMTP_USER }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python3 scripts/watch.py --keep
       - name: Save the story history
         if: ${{ !cancelled() && steps.today.outputs.build == 'true' }}

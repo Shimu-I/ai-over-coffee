@@ -31,6 +31,8 @@ from aoc.names import day_of, rename  # noqa: E402
 TZ = ZoneInfo("Asia/Dhaka")
 DUE = dtime(6, 40)                  # by now the 06:00 start, or GitHub's own, should have sent the paper
 KEY_HELP = "https://github.com/Shimu-I/ai-over-coffee/blob/master/docs/MORNING-KEY.md"
+FREE_SPACE = 500_000_000           # Supabase's free plan
+WEEKLY = {"key", "space", "sources"}      # not urgent: emailed once a week, not once a day
 Fetch = Callable[..., Any]
 
 
@@ -170,6 +172,31 @@ class Watch:
                 return "bad", "Supabase has started nothing for a day. Its GitHub key may have expired.", KEY_HELP
         return "ok", "Supabase can start the paper at 06:00.", ""
 
+    def upkeep(self) -> list[dict[str, str]]:
+        """Slow problems, told well ahead: the key's end, the space, and news sources that stopped working."""
+        out = []
+
+        def add(name: str, title: str, detail: str, link: str = "") -> None:
+            out.append({"id": name, "name": title, "state": "bad", "detail": detail, "link": link})
+        try:
+            system = self.notes("nb_system") or {}
+            if system.get("key_ends"):
+                ends = datetime.strptime(system["key_ends"].replace(" UTC", ""), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+                left = (ends - self.now).days
+                if left <= 20:
+                    add("key", "GitHub key", f"The key for the 6:00 start ends in {max(left, 0)} days. Make a new one.", KEY_HELP)
+            full = round(100 * system.get("bytes", 0) / FREE_SPACE)
+            if full >= 75:
+                add("space", "Notebook space", f"{full}% full. New PDFs stop being added at 90%; the paper itself goes on.")
+            today = self.notes("nb_range", d1=self.day, d2=self.day)["editions"]
+            news = next((i for i in today[0]["items"] if i["kind"] == "sources"), None) if today else None
+            if news and (4 * len(news["failing"]) >= news["tried"] or 2 * news["ok"] < news["tried"]):
+                names = ", ".join(news["failing"][:6]) or "different ones"
+                add("sources", "News sources", f"Only {news['ok']} of {news['tried']} answered today. Not working for days: {names}.")
+        except (Unreachable, KeyError, TypeError, ValueError, IndexError) as exc:
+            print(f"upkeep not checked: {type(exc).__name__}")       # the storage has its own check
+        return out
+
     def notebook(self) -> tuple[str, str, str]:
         found = self.notes("nb_range", d1=self.day, d2=self.day)["editions"]
         if found:
@@ -194,15 +221,15 @@ class Watch:
             except (KeyError, TypeError, ValueError, IndexError) as exc:
                 state, detail, link = "bad", f"It gave an answer that makes no sense ({type(exc).__name__}).", ""
             out.append({"id": name, "name": title, "state": state, "detail": detail, "link": link})
-        return out
+        return out + (self.upkeep() if self.notes_key and self.site.get("api") else [])
 
     def already_mailed(self) -> set[str]:
-        """What you were told about today, so the same problem is emailed once a day."""
+        """What you were told about lately, so the same problem is emailed once a day (or once a week)."""
         told: set[str] = set()
         try:
             for r in self.notes("nb_health") if self.notes_key else []:
-                if datetime.fromisoformat(r["at"]).astimezone(TZ).date() == self.now.date():
-                    told |= set(r["report"].get("mailed") or [])
+                age = (self.now.date() - datetime.fromisoformat(r["at"]).astimezone(TZ).date()).days
+                told |= {m for m in r["report"].get("mailed") or [] if age < (7 if m in WEEKLY else 1)}
         except (Unreachable, KeyError, TypeError, ValueError):
             pass
         try:                                      # the daily run emails its own error
@@ -225,7 +252,7 @@ def compose(checks: list[dict[str, str]], run_url: str, page: str) -> tuple[str,
         lines += ["", "The rest:"] + [f"  {c['name']}: {c['detail']}" for c in fine]
     if paper:
         lines += ["", "The paper is tried again until about 15:17 Dhaka time."]
-    lines += ["", "You get this email once a day for the same problem.", f"Your notebook shows the latest check: {page}", f"This check: {run_url}"]
+    lines += ["", "The same problem is emailed once a day at most.", f"Your notebook shows the latest check: {page}", f"This check: {run_url}"]
     return subject, "\n".join(lines) + "\n"
 
 
@@ -240,6 +267,11 @@ def main(env: Mapping[str, str] | None = None, now: datetime | None = None, get:
             kept, failed = w.keep(again=w.day)         # today's again, in case it was made a second time
         except (Unreachable, KeyError, TypeError) as exc:
             kept, failed = 0, [str(exc)]
+            settings = MailSettings.from_env(env)          # with Supabase down, nothing else would tell you
+            if not settings.missing():
+                check = {"id": "notebook", "name": "Notebook storage", "state": "bad", "link": "https://supabase.com/dashboard",
+                         "detail": f"It does not answer ({exc}). The paper was sent, but the notebook and the health check are not working."}
+                send(settings, build_plain_message(settings, *compose([check], env.get("RUN_URL", ""), w.site.get("page", ""))))
         print(f"{kept} papers in the notebook." + (f" Not added: {', '.join(failed)}" if failed else ""))
         return 1 if failed else 0
     checks = w.run()
@@ -247,14 +279,15 @@ def main(env: Mapping[str, str] | None = None, now: datetime | None = None, get:
         print(f"{c['state']:<5}{c['name']}: {c['detail']}")
     bad = {c["id"] for c in checks if c["state"] == "bad"}
     code, mailed = 0, []
-    if bad and bad - w.already_mailed():
+    told = w.already_mailed() if bad else set()
+    if bad - told:
         settings = MailSettings.from_env(env)
         if settings.missing():
             print("No email: email is not set up.")
         else:
             res = send(settings, build_plain_message(settings, *compose(checks, env.get("RUN_URL", ""), w.site.get("page", ""))))
             print("Problem emailed." if res.ok else f"The email could not be sent: {res.error}")
-            code, mailed = (0, sorted(bad)) if res.ok else (1, [])
+            code, mailed = (0, sorted(bad - told | (bad - WEEKLY))) if res.ok else (1, [])
     if w.notes_key:
         try:
             w.notes("nb_check", report={"checks": checks, "mailed": mailed})

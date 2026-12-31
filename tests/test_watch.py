@@ -24,6 +24,7 @@ class WatchTests(unittest.TestCase):
         self.made, self.runs, self.state, self.editions, self.history = MADE, [], "active", [{"day": "2026-12-31"}], []
         self.alerts, self.down, self.saved, self.sent, self.enabled, self.checks_by = 0, "", [], [], 0, []
         self.papers, self.stored = [{"day": "2026-12-31", "serial": "No. 2", "title": "A headline", "kept": True}], []
+        self.system = {"bytes": 12_000_000, "key_ends": "2027-12-30 18:00:00 UTC"}
 
     def get(self, url, headers=None, body=None, method=None):
         if self.down and self.down in url:
@@ -47,6 +48,8 @@ class WatchTests(unittest.TestCase):
             return self.history
         if url.endswith("nb_papers"):
             return self.papers
+        if url.endswith("nb_system"):
+            return self.system
         if url.endswith("nb_keep"):
             self.stored.append(body)
         if url.endswith("nb_check"):
@@ -68,6 +71,38 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(base64.b64decode(got["pdf"]), b"%PDF-1.4 paper")
         self.down = "zip"
         self.assertEqual(self.check()[1]["archive"], "bad")
+
+    def test_a_key_near_its_end_is_told_weekly(self):
+        self.system["key_ends"] = "2027-01-15 18:00:00 UTC"
+        self.assertEqual(self.check()[1]["key"], "bad")
+        self.assertIn("ends in 15 days", self.sent[0].get_content())
+        self.history = [{"at": "2026-12-27T01:00:00+00:00", "report": self.saved[0]}]
+        self.check()
+        self.assertEqual(len(self.sent), 1, "told four days ago")
+        self.history[0]["at"] = "2026-12-24T01:00:00+00:00"
+        self.check()
+        self.assertEqual(len(self.sent), 2, "a week ago")
+
+    def test_a_weekly_reminder_is_not_pushed_back_by_another_problem(self):
+        self.system["key_ends"], self.down = "2027-01-15 18:00:00 UTC", "page.test"
+        self.history = [{"at": "2026-12-27T01:00:00+00:00", "report": {"mailed": ["key"]}}]
+        self.check()
+        self.assertEqual(self.saved[0]["mailed"], ["page"])
+
+    def test_full_storage_and_dead_sources_are_found(self):
+        self.system["bytes"] = 390_000_000
+        self.editions = [{"day": "2026-12-31", "items": [{"kind": "sources", "tried": 46, "ok": 30, "failing": [f"S{i}" for i in range(12)]}]}]
+        states = self.check()[1]
+        self.assertEqual((states["space"], states["sources"]), ("bad", "bad"))
+        self.assertIn("78% full", self.sent[0].get_content())
+        self.editions[0]["items"][0] |= {"ok": 44, "failing": ["S1"]}
+        self.assertNotIn("sources", self.check()[1])
+
+    def test_storage_down_is_told_by_the_daily_run(self):
+        self.down = "api.test"
+        now = datetime(2026, 12, 31, 1, tzinfo=timezone.utc)
+        self.assertEqual(watch.main(ENV, now, self.get, lambda s, m: self.sent.append(m), SITE, self.grab, only_keep=True), 1)
+        self.assertIn("The paper was sent, but", self.sent[0].get_content())
 
     def test_keep_alone_stores_todays_paper_again(self):
         now = datetime(2026, 12, 31, 1, tzinfo=timezone.utc)

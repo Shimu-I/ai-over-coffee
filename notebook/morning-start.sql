@@ -35,3 +35,6 @@ select cron.schedule('start-paper', '0 0 * * *', 'select notebook.start_paper()'
 select cron.schedule('start-paper-again', '20 0 * * *', 'select notebook.start_paper()');
 -- The health check, at 06:45, 09:45, 12:45, 15:45 and 21:45 in Dhaka.
 select cron.schedule('check-paper', '45 0,3,6,9,15 * * *', 'select notebook.start_check()');
+
+-- The timer's own log would grow forever.
+select cron.schedule('tidy', '30 2 * * 0', $$delete from cron.job_run_details where end_time < now() - interval '60 days'$$);
