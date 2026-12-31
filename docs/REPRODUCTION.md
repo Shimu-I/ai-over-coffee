@@ -78,6 +78,17 @@ It saves your answers and marks, and sends weekly and monthly reports. It needs 
 The next morning email has a button that opens your notebook. Anyone with that link can open it, so do not forward the email.
 To lock out an old link, delete the row in `notebook.owner` and repeat steps 2 to 4.
 
+### Start the paper at a set time (optional)
+
+GitHub's schedule can be late or skip a day. Supabase can start the paper at 06:00 (Dhaka) instead:
+
+1. On GitHub, make a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for this repository
+   only, with one permission: **Actions: Read and write**.
+2. In Supabase, open **Integrations > Vault** and add a secret named `github_start_key` with the token as its value.
+3. Put your repository name in `notebook/morning-start.sql`, and run it in the SQL editor.
+
+GitHub's own schedule stays on as a backup, and only one paper is made a day. To stop it, delete the token on GitHub.
+
 ## 5. Or run everything on your own computer
 
 ```bash
