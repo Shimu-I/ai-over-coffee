@@ -57,6 +57,12 @@ If the connection drops while the notebook is open, your changes stay on that de
 At the bottom of the notebook, **Your dashboard** shows how many days you were active, your longest run of days, your
 totals, and a calendar with one cup for each day's paper. You cannot edit it. It counts what you do on the page, straight away.
 
+### Is the paper healthy?
+
+The label at the top of the notebook says **Healthy**, or how many problems were found. Press it to see each check and the
+last 14 days. The check runs by itself at 06:45, 09:45, 12:45, 15:45 and 21:45 in Dhaka, and emails you when it finds
+something new. To check right now, open **Actions > Health check > Run workflow** on GitHub, then reload the notebook.
+
 ### Your reports
 
 They come to the same address as the paper: one after each week (Monday to Sunday) and one after each month. Each shows:
@@ -141,7 +147,8 @@ Commit and push, and the next paper uses the change.
 | An email says "today's paper was not sent" | It holds the error and a link to the run. Later tries follow by themselves until about 15:17 in Dhaka |
 | No paper and no error email | Check spam. GitHub can start late or skip a start. A computer with the hourly download set up starts a missed paper itself. You can also use **Actions > Daily edition > Run workflow** |
 | The paper comes late most days | The key for the 6:00 start may have expired. [Make a new one](MORNING-KEY.md) |
-| The papers have stopped | GitHub pauses schedules after 60 days without changes to the repository. Open **Actions > Daily edition** and enable it again |
+| The notebook says "No recent check" | The health check has not run for 13 hours or more. The key may have expired. [Make a new one](MORNING-KEY.md) |
+| The papers have stopped | GitHub pauses schedules after 60 days without changes to the repository. The health check switches the job on again. To do it yourself, open **Actions > Daily edition** and enable it again |
 | The run fails at sending | The Gmail App Password may have been removed. The error email cannot be sent then either, so look for GitHub's own email about a failed run. Make a new one and update the secret `AOC_SMTP_PASSWORD` |
 | "This notebook is private" | Open it once from the button in the email. That device then remembers it |
 | The notebook cannot be reached | Check your connection, then check that the Supabase project is not paused |

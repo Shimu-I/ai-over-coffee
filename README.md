@@ -68,6 +68,8 @@ The last page asks you to think about what you read, and the notebook shows whet
 - **A cup that fills as you read**: in the notebook, each story you read drops a bean into a 3D cup.
 - **A reading dashboard**: days active, days in a row, totals and a calendar, updated as you use the notebook.
 - **Reading reports**: read, postponed and missed stories, by subject, every week and month (needs the notebook).
+- **A health check**: five times a day it checks that the paper was sent and that everything around it works. The notebook
+  shows the result, and you get an email if something is wrong.
 - **Runs by itself**: built in the cloud each morning, retried if it fails, and copied to your computer when it is online.
 
 ## Limitations

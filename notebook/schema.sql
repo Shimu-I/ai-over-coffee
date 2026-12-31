@@ -1,6 +1,6 @@
 -- The reading notebook: what was in each edition, what you marked, and what you wrote.
 -- Nothing here is readable without your private key. The tables sit in a schema the web API does not
--- expose, and the only way in is through the five functions below, which check the key first.
+-- expose, and the only way in is through the seven functions below, which check the key first.
 
 create schema if not exists notebook;
 revoke all on schema notebook from public;
@@ -20,6 +20,11 @@ create table if not exists notebook.marks (
   updated_at timestamptz not null default now(),
   primary key (day, item)
 );
+create table if not exists notebook.health (      -- what the health checker found, kept for 60 days
+  at timestamptz primary key default clock_timestamp(),
+  report jsonb not null
+);
+alter table notebook.health enable row level security;
 alter table notebook.owner enable row level security;
 alter table notebook.editions enable row level security;
 alter table notebook.marks enable row level security;
@@ -104,8 +109,31 @@ begin
     group by e.day) x), '[]'::jsonb);
 end $$;
 
+-- The health checker saves what it found.
+create or replace function public.nb_check(k text, report jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform notebook.check_key(k);
+  if jsonb_typeof(nb_check.report) <> 'object' or length(nb_check.report::text) > 10000 then
+    raise exception 'bad report';
+  end if;
+  insert into notebook.health (report) values (nb_check.report);
+  delete from notebook.health h where h.at < now() - interval '60 days';
+end $$;
+
+-- The checks of the last 15 days, newest first.
+create or replace function public.nb_health(k text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform notebook.check_key(k);
+  return coalesce((select jsonb_agg(jsonb_build_object('at', h.at, 'report', h.report) order by h.at desc)
+                   from notebook.health h where h.at > now() - interval '15 days'), '[]'::jsonb);
+end $$;
+
 revoke all on all functions in schema notebook from public;
 revoke all on function public.nb_publish(text, date, jsonb), public.nb_range(text, date, date),
-  public.nb_save(text, date, text, text, text), public.nb_days(text), public.nb_stats(text) from public;
+  public.nb_save(text, date, text, text, text), public.nb_days(text), public.nb_stats(text),
+  public.nb_check(text, jsonb), public.nb_health(text) from public;
 grant execute on function public.nb_publish(text, date, jsonb), public.nb_range(text, date, date),
-  public.nb_save(text, date, text, text, text), public.nb_days(text), public.nb_stats(text) to anon;
+  public.nb_save(text, date, text, text, text), public.nb_days(text), public.nb_stats(text),
+  public.nb_check(text, jsonb), public.nb_health(text) to anon;

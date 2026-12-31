@@ -177,6 +177,7 @@ Exit codes: `0` done, `1` temporary trouble, `3` needs a person.
 |---|---|---|
 | `ci.yml` | Every push and pull request | Lint, tests on Python 3.12, 3.13 and 3.14, and a sample edition that must have five pages |
 | `daily.yml` | Six times a day, or by hand | Builds and sends the paper once, and emails the error if it fails |
+| `health.yml` | Five times a day from Supabase, or by hand | Checks the paper and the parts around it with `scripts/watch.py`, saves the result for the notebook, and emails problems |
 | `pages.yml` | Changes to `site/` or the photos | Publishes the notebook page |
 | `release.yml` | A version tag | Runs all checks and publishes a release |
 

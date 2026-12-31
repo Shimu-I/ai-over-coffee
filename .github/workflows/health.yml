@@ -1,0 +1,37 @@
+# The health checker: was today's paper sent, and do the parts around it work? The result shows in the notebook.
+# Supabase starts it five times a day (notebook/morning-start.sql). It has no schedule here on purpose: GitHub switches
+# scheduled jobs off after 60 days without changes, and this is the job that switches the daily one back on.
+name: Health check
+run-name: Health check (${{ inputs.by || 'by hand' }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      by:
+        description: Who started it
+        default: by hand
+
+permissions:
+  contents: read
+  actions: write          # to read the runs, and to switch the daily job back on
+
+concurrency:
+  group: health-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STARTED_BY: ${{ inputs.by }}
+          AOC_SMTP_USER: ${{ secrets.AOC_SMTP_USER }}
+          AOC_SMTP_PASSWORD: ${{ secrets.AOC_SMTP_PASSWORD }}
+          AOC_MAIL_TO: ${{ secrets.AOC_MAIL_TO || secrets.AOC_SMTP_USER }}
+          AOC_NOTES_KEY: ${{ secrets.AOC_NOTES_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 scripts/watch.py

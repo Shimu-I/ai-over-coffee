@@ -2,7 +2,7 @@
 // Everything here is drawn with textContent, so nothing in a headline or an answer can run as code.
 const $ = (id) => document.getElementById(id);
 const KEY = "aoc-key", PENDING = "aoc-pending";
-let cfg, days = [], day = "", items = [], marks = {}, later = [], photos = [], numbers = {}, stats = null, timer = 0, sending = false;
+let cfg, days = [], day = "", items = [], marks = {}, later = [], photos = [], numbers = {}, stats = null, health = null, timer = 0, sending = false;
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -162,6 +162,48 @@ function dashboard() {
       el("p", { className: "from", textContent: "Each cup is a day's paper. It fills with the share of stories you read." })));
 }
 
+// ---- health: what the checker found (scripts/watch.py runs it five times a day) ----
+const STALE = 13 * 36e5;                         // the longest normal gap is nine hours, overnight
+function healthState() {
+  if (!health?.length) return null;
+  const last = health[0], bad = last.report.checks.filter((c) => c.state === "bad").length;
+  if (Date.now() - Date.parse(last.at) > STALE) return { cls: "old", text: "No recent check", last };
+  return bad ? { cls: "bad", text: bad === 1 ? "1 problem found" : `${bad} problems found`, last } : { cls: "ok", text: "Healthy", last };
+}
+function pill() {
+  const h = healthState(), p = $("pill");
+  p.hidden = !h;
+  if (!h) return;
+  p.className = h.cls;
+  p.textContent = h.text;
+  p.onclick = (e) => { e.preventDefault(); $("part-health")?.scrollIntoView(); };
+}
+function healthTiles() {
+  const h = healthState(), at = new Date(h.last.at), words = { ok: "Working", wait: "Waiting", bad: "Problem" };
+  const when = at.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const about = { ok: "Everything the checker looks at is working.", bad: "You also get an email about it, once a day.",
+                  old: "The checker itself has not run lately. Its GitHub key may have expired." }[h.cls];
+  const big = el("div", { className: `tile state ${h.cls}` }, el("h3", { textContent: h.text }), el("p", { textContent: about }),
+    el("p", { className: "from", textContent: `Last check: ${when}. It runs five times a day by itself.` }));
+  const list = el("ul", { className: "tile checks" }, ...h.last.report.checks.map((c) => {
+    const text = el("div", {}, el("b", { textContent: c.name }), el("span", { textContent: c.detail }));
+    if (/^https:\/\//.test(c.link || "")) text.append(el("a", { href: c.link, target: "_blank", rel: "noopener noreferrer", textContent: "See more" }));
+    return el("li", { className: c.state }, el("em", { textContent: words[c.state] || c.state }), text);
+  }));
+  const byDay = {};                              // the last check of a day decides; an earlier problem makes it "fixed later"
+  for (const r of health) {
+    const d = new Date(r.at).toLocaleDateString("en-CA"), bad = r.report.checks.some((c) => c.state === "bad");
+    if (!byDay[d]) byDay[d] = bad ? "bad" : "ok"; else if (bad && byDay[d] === "ok") byDay[d] = "late";
+  }
+  const today = new Date().toLocaleDateString("en-CA"), say = { ok: "healthy", bad: "problem", late: "problem, then fixed" };
+  const strip = el("div", { className: "strip" }, ...Array.from({ length: 14 }, (_, i) => shift(today, i - 13)).map((d) =>
+    el("span", { className: byDay[d] || "none", title: `${short(d)}: ${say[byDay[d]] || "no check"}`, textContent: Number(d.slice(8)) })));
+  strip.setAttribute("role", "img");
+  strip.setAttribute("aria-label", "Last 14 days: " + (Object.keys(byDay).sort().map((d) => `${short(d)} ${say[byDay[d]]}`).join(", ") || "no checks"));
+  const key = el("p", { className: "strip key" }, ...[["ok", "Healthy"], ["late", "Fixed later"], ["bad", "Problem"]].map(([c, t]) => el("span", {}, el("i", { className: c }), t)));
+  return [big, list, el("div", { className: "tile" }, el("h3", { textContent: "Last 14 days" }), strip, key)];
+}
+
 // ---- drawing ----
 function safe(url) { return /^https?:\/\//.test(url || "") ? url : "#"; }
 
@@ -258,6 +300,8 @@ function draw() {
     $("part-mine").querySelector(".grid").id = "dash";
     dashboard();
   }
+  if (healthState()) part("health", "Health check", "Is your paper being sent?", healthTiles());
+  pill();
   progress();
 }
 function message(...lines) { $("main").replaceChildren(...lines.map((t) => el("p", { className: "note wrap", textContent: t }))); }
@@ -299,6 +343,7 @@ async function start() {
     days = await rpc("nb_days", {});
     if (!days.length) return message("Your notebook is empty. It fills up with the next edition.");
     stats = await rpc("nb_stats", {}).catch(() => null);       // without it, only the dashboard is missing
+    health = await rpc("nb_health", {}).catch(() => null);
     for (const [id, m] of Object.entries(pending)) unsent(id, m);
     await open(want);
     loadCup();
