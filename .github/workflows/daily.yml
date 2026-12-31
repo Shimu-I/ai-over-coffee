@@ -8,9 +8,14 @@ name: Daily edition
 
 on:
   schedule:
-    - cron: "17 0 * * *"     # 06:17 in Dhaka
-    - cron: "17 3 * * *"     # second and third chance: these do nothing if today's paper exists
-    - cron: "17 9 * * *"
+    # Times are UTC; Dhaka is six hours ahead. GitHub can start late or skip a start, so there are several.
+    # The first to run makes the paper, and the rest do nothing.
+    - cron: "53 23 * * *"    # 05:53 in Dhaka, to have the paper there at about 06:00
+    - cron: "11 0 * * *"     # 06:11
+    - cron: "38 0 * * *"     # 06:38
+    - cron: "17 1 * * *"     # 07:17
+    - cron: "17 3 * * *"     # 09:17
+    - cron: "17 9 * * *"     # 15:17
   workflow_dispatch:
     inputs:
       force:

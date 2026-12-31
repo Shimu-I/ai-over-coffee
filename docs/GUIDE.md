@@ -96,7 +96,7 @@ flowchart TD
   H --> J[Weekly and monthly reports]
 ```
 
-1. **Start.** GitHub starts the job each morning, at about 06:17 in Dhaka. Two later tries do nothing if the paper is
+1. **Start.** GitHub starts the job each morning, at about 06:00 in Dhaka. Five later tries do nothing if the paper is
    already made. No computer of yours has to be on.
 2. **Collect.** It reads the public feeds of 46 labs, research archives and news sites. If one does not answer, the
    others still count.
